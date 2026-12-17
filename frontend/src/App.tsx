@@ -1,0 +1,91 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './lib/auth';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import Login from './features/auth/Login';
+import Dashboard from './features/dashboard/Dashboard';
+import Inventory from './features/inventory/Inventory';
+import InventoryNew from './features/inventory/InventoryNew';
+import InventoryMatches from './features/matching/InventoryMatches';
+import Requests from './features/requests/Requests';
+import RequestsNew from './features/requests/RequestsNew';
+import Deliveries from './features/deliveries/Deliveries';
+import DeliveryDetail from './features/deliveries/DeliveryDetail';
+
+function App() {
+  return (
+    <Router>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inventory"
+            element={
+              <ProtectedRoute>
+                <Inventory />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inventory/new"
+            element={
+              <ProtectedRoute>
+                <InventoryNew />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inventory/:id/matches"
+            element={
+              <ProtectedRoute>
+                <InventoryMatches />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/requests"
+            element={
+              <ProtectedRoute>
+                <Requests />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/requests/new"
+            element={
+              <ProtectedRoute>
+                <RequestsNew />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/deliveries"
+            element={
+              <ProtectedRoute>
+                <Deliveries />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/deliveries/:id"
+            element={
+              <ProtectedRoute>
+                <DeliveryDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </AuthProvider>
+    </Router>
+  );
+}
+
+export default App;

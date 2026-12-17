@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  CodeSecret: { Type: String, NoEcho: true }
+  WebOrigin: { Type: String, Default: 'http://localhost:5173' }
+Resources:
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      UsernameAttributes: [email]
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+  Centre: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: DONATION_CENTRE } }
+  Shelter: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: SHELTER } }
+  Volunteer: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: VOLUNTEER } }
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref WebOrigin]
+        AllowMethods: [GET, POST, PATCH]
+        AllowHeaders: [authorization, content-type]
+      Auth:
+        DefaultAuthorizer: Jwt
+        Authorizers:
+          Jwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${Pool}
+              audience: [!Ref Client]
+  Fn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: handler.handler
+      Runtime: nodejs24.x
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          INV: !Ref Inventory
+          REQ: !Ref Requests
+          DEL: !Ref Deliveries
+          CODE_SECRET: !Ref CodeSecret
+          REQUIRE_CODE: 'false'
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Inventory }
+        - DynamoDBCrudPolicy: { TableName: !Ref Requests }
+        - DynamoDBCrudPolicy: { TableName: !Ref Deliveries }
+      Events:
+        R0:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/inventory' }
+        R1:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/inventory' }
+        R2:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/inventory/{id}/matches' }
+        R3:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/requests' }
+        R4:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/requests' }
+        R5:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: PATCH, Path: '/requests/{id}/need' }
+        R6:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/deliveries/my' }
+        R6a:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/deliveries/{id}' }
+        R7:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/claim' }
+        R8:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/stage' }
+        R9:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/reroute' }
+        R10:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/return' }
+        R11:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/integrity' }
+        R15:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/deliveries/{id}/options' }
+        R12:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/dashboard/summary' }
+        R13:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/health', Auth: { Authorizer: NONE } }
+  Inventory:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: inventoryId, AttributeType: S }]
+      KeySchema: [{ AttributeName: inventoryId, KeyType: HASH }]
+  Requests:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: requestId, AttributeType: S }]
+      KeySchema: [{ AttributeName: requestId, KeyType: HASH }]
+  Deliveries:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: deliveryId, AttributeType: S }]
+      KeySchema: [{ AttributeName: deliveryId, KeyType: HASH }]
+Outputs:
+  ApiUrl: { Value: !GetAtt Api.ApiEndpoint }
+  UserPoolId: { Value: !Ref Pool }
+  ClientId: { Value: !Ref Client }
