@@ -25,7 +25,9 @@ await assert.rejects(c.advance(db, "v2", a.deliveryId, { stage: "DELIVERED" }), 
 const rr = { toRequestId: C.requestId, qty: 30, key: "r1" };
 const n = await c.reroute(db, "v2", a.deliveryId, rr);
 assert.equal((await c.reroute(db, "v2", a.deliveryId, rr)).deliveryId, n.deliveryId); await clean();
-await c.advance(db, "v2", a.deliveryId, { stage: "DELIVERED" }); await clean();
+const aAfterReroute = await c.get(db, "Deliveries", a.deliveryId);
+await assert.rejects(c.advance(db, "v2", a.deliveryId, { stage: "DELIVERED" }), { code: "CODE_REQUIRED" });
+await c.advance(db, "v2", a.deliveryId, { stage: "DELIVERED", code: c.codeFor(aAfterReroute) }); await clean();
 // need drops before pickup: stock returns
 await c.changeNeed(db, "s_B", B.requestId, { newNeed: 30 }); await clean();
 assert.equal((await c.get(db, "Inventory", lot.inventoryId)).availableQty, 20);
