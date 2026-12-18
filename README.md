@@ -1,250 +1,570 @@
-# WinterAid - Smart Winter Relief Coordination Platform
+# WinterAid — Smart Winter Relief Coordination Platform
 
-> Every blanket reaches someone who still needs it, even when plans change on the road.
+> Coordinate winter donations, shelter needs, volunteer dispatch and verified delivery through one operational workflow.
 
-**Team CIPHER** | Winter Hacks 2026 | Built for WeMakeDevs × AWS Builder Center
+**Team:** CIPHER  
+**Project type:** Full-stack serverless application / development prototype
 
-## Problem
+WinterAid is designed to help community organisations coordinate blankets, jackets and other winter essentials across donation centres, shelters and volunteers. It brings inventory, shelter requests, winter-risk context, allocation recommendations and delivery records into one application.
 
-During winter, community groups collect blankets, jackets, and warm essentials. Donation stock is scattered across multiple collection points, while shelters have changing needs. Without a shared view of inventory, demand, and delivery ownership:
+> **Project status:** This repository snapshot is a development prototype. The supplied setup notes state that it has not yet been deployed or validated on AWS. A local frontend build also currently needs a dependency-lockfile correction. Do not interpret an AWS template or a feature in the source code as proof that the feature is deployed or operational in a live environment.
 
-- Donations can be misallocated
-- Requests remain unseen
-- Volunteers duplicate effort
-- The same stock can be promised more than once
+---
 
-## Solution
+## Contents
 
-WinterAid is a role-based coordination platform that:
+- [The problem](#the-problem)
+- [How WinterAid works](#how-winteraid-works)
+- [Core capabilities](#core-capabilities)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Repository structure](#repository-structure)
+- [Local development](#local-development)
+- [Configuration](#configuration)
+- [AWS deployment](#aws-deployment)
+- [API overview](#api-overview)
+- [Testing and verification](#testing-and-verification)
+- [Security and privacy notes](#security-and-privacy-notes)
+- [Known limitations and next steps](#known-limitations-and-next-steps)
+- [Team](#team)
 
-1. **Registers winter donations** at collection centers with real-time inventory tracking
-2. **Captures shelter requests** with urgency, quantity, and delivery details
-3. **Ranks stock-to-need matches** using transparent rules (urgency, quantity fit, waiting time)
-4. **Reserves allocations safely** using DynamoDB atomic transactions - preventing over-allocation
-5. **Tracks deliveries** through pickup → in-transit → delivered stages
-6. **Handles changing needs** mid-route with smart re-routing
+## The problem
 
-## Key Innovation
+Winter-relief work often involves several disconnected groups:
 
-**Concurrency-Safe Claims**: Two volunteers can try to claim the same stock simultaneously. DynamoDB conditional writes and transactions ensure only one succeeds, with the database as the source of truth. The losing claim receives instant feedback with updated availability.
+- Donation centres record available blankets, jackets and other supplies.
+- Shelters submit requests that can change as conditions and donations change.
+- Volunteers collect and deliver supplies.
+- Coordinators need to understand which needs are urgent and whether deliveries were completed.
+
+When those activities are tracked separately, teams can lose visibility into available stock, duplicate delivery effort, over-promise supplies or miss a shelter whose needs have become more urgent.
+
+## How WinterAid works
+
+WinterAid connects the main relief workflow:
+
+1. A donation centre records available winter supplies.
+2. A shelter submits a request with item type, quantity, urgency and location information.
+3. ColdWave provides an operational summary of forecast cold exposure for shelters with usable coordinates.
+4. The allocation engine compares an urgency-based baseline with an equity-aware recommendation.
+5. A volunteer claims an allocation and progresses the delivery through pickup and transit.
+6. The handover is verified before the delivery is marked complete.
+7. Coordinators can review operational summaries, delivery history and what-if simulations.
+
+The platform supports changing needs during a delivery, including returning surplus stock or rerouting it to another open request.
+
+## Core capabilities
+
+### 1. Inventory and shelter requests
+
+- Record inventory lots for `BLANKET`, `JACKET`, `SWEATER` and `OTHER` items.
+- Track total, available, reserved and delivered quantities.
+- Create shelter requests with requested quantity and urgency (`CRITICAL`, `HIGH`, `NORMAL` or `LOW`).
+- Track open, reserved, fulfilled and surplus quantities as requests and deliveries change.
+
+### 2. Concurrency-safe allocation and claims
+
+The backend uses DynamoDB conditional updates and transactional writes when reserving stock and request quantities. The database is the source of truth for a claim: a competing claim should fail when the required stock or open request quantity is no longer available.
+
+The claim flow also supports idempotency keys so a repeated request can return the original delivery rather than create a second claim. Conflicting or stale claims are returned as conflicts for the client to handle.
+
+### 3. ColdWave Intelligence
+
+ColdWave uses hourly forecast data from the [Open-Meteo Forecast API](https://open-meteo.com/en/docs) to create an operational cold-exposure indicator for monitored shelters.
+
+The current deterministic scoring configuration combines five factors:
+
+| Factor | Weight |
+|---|---:|
+| Forecast minimum temperature | 35% |
+| Forecast minimum apparent temperature | 25% |
+| Maximum forecast wind speed | 15% |
+| Maximum precipitation probability | 10% |
+| Forecast cooling trend | 15% |
+
+The backend requests up to 72 hours of hourly forecast data and assigns a score from 0–100, grouped into `Watch`, `Elevated`, `High` and `Severe` categories. It also records contributing factors, forecast freshness and deterioration information. Forecast snapshots can be refreshed through the API or the scheduled Lambda invocation configured in the SAM template.
+
+**Important:** ColdWave is an operational logistics indicator based on configurable heuristics. It is not an official weather warning, a clinical assessment or a validated prediction of hypothermia. The present scoring summary uses minimum/maximum values across the forecast window; those extrema may occur at different hours. The score should therefore not be interpreted as a single, simultaneous weather condition. The weights and thresholds require further validation before real-world use.
+
+### 4. Equity-aware allocation comparison
+
+The allocation module calculates a priority score from five configurable dimensions:
+
+\[
+P = 0.30C + 0.25D + 0.20V + 0.15U + 0.10G
+\]
+
+Where:
+
+- **C** — operational cold-risk score
+- **D** — deprivation / waiting-time signal
+- **V** — aggregate vulnerability indicator
+- **U** — request urgency
+- **G** — unmet-demand gap
+
+The current equity-aware strategy uses a two-stage allocation process: an initial fair-allocation pass for eligible high-priority requests, followed by progressive allocation of remaining stock. The module compares this strategy with a traditional urgency-based greedy baseline using the same inventory lot and request set.
+
+The comparison currently reports measures including total open demand, allocated units, unmet demand, fulfilment and coverage percentages, shelters reached, unmet-need hours and a Gini coefficient calculated from **shelter-level coverage ratios**.
+
+**Important:** The current Gini measure is not population-weighted and should not be described as individual-level fairness. The scoring weights are initial operational heuristics, not medically or socially validated constants. The engine is decision support: a coordinator should review recommendations and the project should retain an auditable override process before operational use.
+
+### 5. Map, dispatch and route planning
+
+The dispatch functionality brings together locations for donation centres, shelters, volunteers and deliveries. It can identify candidate supply centres and generate multi-stop route suggestions subject to volunteer capacity.
+
+The current route provider uses straight-line Haversine distance and a nearest-neighbour ordering strategy. It does **not** calculate road-network routes, traffic conditions or guaranteed travel times. The interface and demo should describe these as approximate straight-line distances and route suggestions, not live navigation or ETA predictions.
+
+Volunteer profiles include an availability setting, capacity and a location-sharing preference. Location data should only be collected and displayed with appropriate consent and access controls.
+
+### 6. Delivery verification and digital receipts
+
+The delivery workflow supports the following stages:
+
+`CLAIMED → PICKED_UP → IN_TRANSIT → DELIVERED`
+
+Before a delivery can be marked `DELIVERED`, the backend requires a handover code or supported QR payload. The code is generated using HMAC, compared using a timing-safe comparison, expires after a configured period (seven days by default), and is subject to a maximum of five failed attempts before lockout. Delivery state changes and verification events are recorded in audit data. A completed delivery can produce an HMAC-signed receipt record.
+
+This is an application-level verification record. It does not independently prove the physical condition of donated items or replace an in-person safeguarding process.
+
+### 7. Emergency what-if simulator
+
+The simulator provides preset and custom scenarios for exploring changes such as:
+
+- Temperature and forecast conditions
+- Blanket and jacket supply
+- Shelter demand
+- Volunteer availability
+- Donation-centre disruption
+- Inaccessible shelters or centres
+
+A what-if run evaluates a scenario without applying its simulated stock or demand changes to live operational records. Users can save scenarios to simulation history for later comparison. Saved simulations are application records and should be labelled as simulated results in reports and demonstrations.
+
+### 8. Operational dashboard and audit views
+
+The frontend includes operations, inventory, requests, matching, deliveries, ColdWave, dispatch and simulator screens. The backend exposes summary, integrity and delivery-audit endpoints. The availability of a screen or endpoint does not by itself establish that all role and organisation-level access rules are production-ready; see [Security and privacy notes](#security-and-privacy-notes).
+
+---
 
 ## Architecture
 
+The backend infrastructure is defined in `backend/template.yaml` using AWS Serverless Application Model (SAM). The template defines a Cognito user pool, an authenticated API Gateway HTTP API, one Lambda function, seven DynamoDB tables, a scheduled forecast refresh role and schedule, and an optional SNS email-alert topic and subscription.
+
+```mermaid
+flowchart TB
+    subgraph Client[Client application]
+        FE[React + TypeScript + Vite]
+        AUTH[AWS Amplify Auth library]
+        FE -->|Sign in / refresh session| AUTH
+    end
+
+    COG[AWS Cognito User Pool\nDONATION_CENTRE · SHELTER\nVOLUNTEER · COORDINATOR]
+    AUTH --> COG
+    FE -->|HTTPS + Cognito JWT| API[Amazon API Gateway\nHTTP API + JWT authorizer]
+    API --> FN[AWS Lambda\nNode.js 24.x]
+
+    FN --> INV[(DynamoDB: Inventory)]
+    FN --> REQ[(DynamoDB: Requests)]
+    FN --> DEL[(DynamoDB: Deliveries)]
+    FN --> RISK[(DynamoDB: RiskSnapshots)]
+    FN --> VOL[(DynamoDB: Volunteers)]
+    FN --> SIM[(DynamoDB: Simulations)]
+    FN --> AUD[(DynamoDB: DeliveryAudit)]
+
+    EB[Amazon EventBridge Scheduler\nEvery 30 minutes] -->|Invoke refresh| FN
+    FN -->|Forecast request| MET[Open-Meteo Forecast API]
+    FN -. optional alert .-> SNS[Amazon SNS topic\nOptional email subscription]
 ```
-React Frontend (Amplify Hosting)
-        ↓ (Cognito JWT)
-API Gateway HTTP API (JWT Authorizer)
-        ↓
-AWS Lambda (Node.js)
-        ↓
-Amazon DynamoDB (3 tables: Inventory, Requests, Deliveries)
-        ↓
-CloudWatch Logs
-```
 
-### AWS Services Used
+### AWS resources defined by the SAM template
 
-- **Amazon Cognito**: User authentication and role-based authorization (DONATION_CENTRE, SHELTER, VOLUNTEER)
-- **API Gateway HTTP API**: REST API with JWT authorizer
-- **AWS Lambda**: Backend business logic and transaction handling
-- **Amazon DynamoDB**: NoSQL database with conditional writes for atomic reservations
-- **AWS Amplify Hosting**: Frontend hosting and CI/CD
-- **CloudWatch**: Logs and monitoring
+| Resource | Purpose |
+|---|---|
+| Amazon Cognito User Pool and Client | User authentication and JWT issuance |
+| Cognito groups | `DONATION_CENTRE`, `SHELTER`, `VOLUNTEER`, `COORDINATOR` |
+| API Gateway HTTP API | Authenticated HTTP endpoints; `/health` is configured without an authorizer |
+| AWS Lambda | Backend request handling and scheduled ColdWave refresh |
+| DynamoDB `Inventory` | Donation lots and inventory quantities |
+| DynamoDB `Requests` | Shelter requests and demand state |
+| DynamoDB `Deliveries` | Delivery assignments and status |
+| DynamoDB `RiskSnapshots` | Cached shelter forecast/risk snapshots |
+| DynamoDB `Volunteers` | Volunteer profiles and availability/location preferences |
+| DynamoDB `Simulations` | Saved what-if simulation history |
+| DynamoDB `DeliveryAudit` | Delivery audit records |
+| EventBridge Scheduler | Invokes the ColdWave refresh every 30 minutes |
+| Amazon SNS | Optional ColdWave alert topic and email subscription when `AlertEmail` is provided |
+| IAM roles and policies | Lambda data access and scheduler invocation permissions |
 
-## Tech Stack
+All seven DynamoDB tables use `PAY_PER_REQUEST` billing in the supplied template. AWS usage may still incur charges; review current AWS pricing and configure billing alerts before deploying.
 
-**Frontend:**
+**Hosting note:** The frontend uses the AWS Amplify JavaScript library for Cognito authentication. The supplied SAM template does not create an Amplify Hosting application or configure frontend CI/CD. The Vite `dist/` output must be hosted separately (for example, through a separately configured static hosting service). The final frontend origin must match the backend `WebOrigin` CORS parameter.
+
+## Technology stack
+
+### Frontend
+
 - React 18
 - TypeScript
 - Vite
-- Tailwind CSS
-- AWS Amplify (Auth)
 - React Router
+- Tailwind CSS
+- AWS Amplify Auth
+- Leaflet and React-Leaflet for the dispatch map
 
-**Backend:**
-- Node.js 24.x
+### Backend
+
+- Node.js ES modules
+- Node.js 24.x Lambda runtime in the SAM template
 - AWS SDK for JavaScript v3
 - DynamoDB Document Client
+- Node.js built-in test runner (`node:test`)
 
-**Infrastructure:**
-- AWS SAM (Serverless Application Model)
+### Cloud and external services
 
-## Local Setup
+- AWS SAM
+- Amazon API Gateway HTTP API
+- AWS Lambda
+- Amazon Cognito
+- Amazon DynamoDB
+- Amazon EventBridge Scheduler
+- Amazon SNS (optional email alerts)
+- Open-Meteo Forecast API
+- Moto server for local DynamoDB-backed integration testing
+
+---
+
+## Repository structure
+
+```text
+Winter Hacks/
+├── README.md
+├── SETUP.md
+├── backend/
+│   ├── allocator.mjs              # Traditional and equity-aware allocation
+│   ├── allocator.test.mjs         # Allocation tests
+│   ├── coldwave.mjs               # Open-Meteo integration and risk scoring
+│   ├── coldwave.test.mjs           # ColdWave tests
+│   ├── core.mjs                   # Inventory, requests, claims and deliveries
+│   ├── handler.mjs                # API Gateway and scheduled-event handler
+│   ├── mock_server.py             # Local Moto DynamoDB server
+│   ├── routing.mjs                # Map data, dispatch and route suggestions
+│   ├── routing.test.mjs           # Routing tests
+│   ├── simulator.mjs              # What-if simulation engine
+│   ├── simulator.test.mjs         # Simulation tests
+│   ├── verification.test.mjs      # Handover verification tests
+│   ├── test.mjs                   # Moto-backed core workflow test
+│   ├── package.json
+│   └── template.yaml              # AWS SAM infrastructure
+└── frontend/
+    ├── src/
+    │   ├── components/            # Shared app shell and protected routes
+    │   ├── features/              # Dashboard and product features
+    │   ├── lib/                   # Auth, API client and types
+    │   ├── App.tsx
+    │   └── main.tsx
+    ├── .env.example
+    ├── package.json
+    └── vite.config.ts
+```
+
+---
+
+## Local development
 
 ### Prerequisites
 
-- Node.js 18+
-- Python 3 (for local DynamoDB mock)
-- AWS CLI configured
-- AWS SAM CLI
+- Node.js 24 recommended to match the Lambda runtime; Vite frontend tooling supports Node.js 18 or later.
+- npm.
+- Python 3 and pip (only for the Moto-backed test server).
+- AWS CLI and AWS SAM CLI (only for AWS deployment).
 
-### Backend Setup
+### 1. Backend dependencies and unit tests
 
-```powershell
+```bash
 cd backend
-npm install
-
-# Local testing with mock DynamoDB
-pip install "moto[server]"
-
-# Terminal 1: Start mock DynamoDB server
-python mock_server.py
-
-# Terminal 2: Run tests
-node test.mjs
+npm ci
+npm test
 ```
 
-### Frontend Setup
+The `npm test` script runs the dedicated suites for ColdWave, allocation, routing, simulation and delivery verification using Node's built-in test runner.
 
-```powershell
+### 2. Moto-backed core workflow test (optional)
+
+Install Moto:
+
+```bash
+python -m pip install "moto[server]"
+```
+
+Start the mock DynamoDB server in the first terminal:
+
+```bash
+cd backend
+python mock_server.py
+```
+
+In a second terminal, run:
+
+```bash
+cd backend
+npm ci
+npm run test:moto
+```
+
+The mock server listens on `http://127.0.0.1:5055`. The workflow test creates its own three core tables (`Inventory`, `Requests` and `Deliveries`). The backend README notes that the mock server should be restarted before repeating this test. Moto is a local test double; it does not prove real AWS concurrency or deployment behaviour. The code comments also note that parallel transaction behaviour should be checked against a real DynamoDB environment before relying on it operationally.
+
+### 3. Frontend dependencies and development server
+
+```bash
 cd frontend
 npm install
+```
 
-# Copy and configure environment variables
-copy .env.example .env
+Then configure the environment file as described below and start Vite:
 
-# Update .env with your AWS Cognito and API Gateway details:
-# VITE_USER_POOL_ID=your-pool-id
-# VITE_USER_POOL_CLIENT_ID=your-client-id
-# VITE_AWS_REGION=ap-south-1
-# VITE_API_URL=https://your-api.execute-api.ap-south-1.amazonaws.com
-
-# Start dev server
+```bash
 npm run dev
 ```
 
-## AWS Deployment
+The development server is configured for `http://localhost:5173`.
 
-### 1. Deploy Backend
+### Important lockfile follow-up
 
-```powershell
+In the supplied repository snapshot, `frontend/package.json` declares `leaflet` and `react-leaflet`, and `ReliefMapCanvas.tsx` imports them, but `frontend/package-lock.json` does not contain those packages. A production build run against the supplied snapshot failed with missing-module TypeScript errors for both packages and an implicit-`any` error in `ReliefMapCanvas.tsx`.
+
+Run `npm install` in `frontend/` to synchronize the lockfile and install the declared dependencies, resolve the remaining TypeScript error, then verify:
+
+```bash
+npm ci
+npm run build
+```
+
+Commit the regenerated `package-lock.json` only after the clean install and production build succeed.
+
+---
+
+## Configuration
+
+### Frontend environment variables
+
+Copy the example file:
+
+```bash
+cd frontend
+cp .env.example .env
+```
+
+On Windows PowerShell, use `Copy-Item .env.example .env`.
+
+Set the values for the deployed Cognito user pool and API:
+
+```dotenv
+VITE_USER_POOL_ID=your-cognito-user-pool-id
+VITE_USER_POOL_CLIENT_ID=your-cognito-app-client-id
+VITE_AWS_REGION=ap-south-1
+VITE_API_URL=https://your-api-id.execute-api.ap-south-1.amazonaws.com
+```
+
+Only public client configuration belongs in `VITE_` variables. Vite embeds `VITE_` values into the browser build. **Never put AWS credentials, HMAC signing secrets, private API keys or other secrets in the frontend environment file.**
+
+### Backend / SAM parameters
+
+The supplied SAM template defines these deployment parameters:
+
+| Parameter | Purpose |
+|---|---|
+| `CodeSecret` | Secret used for HMAC handover-code and receipt-signature generation; provide a strong secret and keep it private |
+| `WebOrigin` | Exact frontend origin allowed by API CORS; defaults to `http://localhost:5173` |
+| `AlertEmail` | Optional email address for ColdWave SNS notifications; leave empty to omit the email subscription |
+
+The SAM template injects table names, `CODE_SECRET`, and `REQUIRE_CODE=true` into the Lambda environment. The default handover-code lifetime in the backend is seven days and the failed verification limit is five attempts.
+
+Do not commit `.env`, `samconfig.toml`, AWS credentials or generated secrets. The repository ignore rules are intended to exclude local environment files and SAM build output; review `git status` before committing.
+
+---
+
+## AWS deployment
+
+> Deployment has **not been verified** for the supplied repository snapshot. The following is a deployment path defined by the source configuration, not a claim that resources are already running.
+
+### 1. Configure AWS access
+
+Install and configure the AWS CLI for an account and region you are authorized to use. Review AWS costs and permissions first. The template creates billable cloud resources, including DynamoDB tables, a Lambda function, an HTTP API, scheduler resources and potentially an SNS topic/subscription.
+
+### 2. Build and deploy the backend
+
+```bash
 cd backend
+npm ci
 sam build
 sam deploy --guided
-
-# Follow prompts:
-# - Stack name: winteraid-backend
-# - Region: ap-south-1
-# - CodeSecret: (enter a secret value)
-# - WebOrigin: http://localhost:5173 (update after frontend deployment)
-# - Confirm changes: Y
-# - Allow SAM CLI IAM role creation: Y
-# - Save arguments to config: Y
 ```
 
-**Save the outputs:**
-- ApiUrl
-- UserPoolId
-- ClientId
+During guided deployment:
 
-### 2. Create Demo Users
+- Choose a stack name, for example `winteraid-backend`.
+- Select the target AWS region, for example `ap-south-1`.
+- Supply a strong `CodeSecret` when prompted.
+- Set `WebOrigin` to the frontend origin (use `http://localhost:5173` for local development initially).
+- Set `AlertEmail` only if email alerts are needed. An SNS email subscription normally requires recipient confirmation.
+- Review the change set and IAM role creation prompts before approving deployment.
 
-```powershell
-# Replace POOL_ID with your UserPoolId
-$POOL = "your-user-pool-id"
+After deployment, record the stack outputs:
 
-# Create donation centre user
-aws cognito-idp admin-create-user --user-pool-id $POOL --username centre@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username centre@example.com --password "CHOOSE-A-PASSWORD" --permanent
-aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username centre@example.com --group-name DONATION_CENTRE
+- `ApiUrl`
+- `UserPoolId`
+- `ClientId`
 
-# Create shelter user
-aws cognito-idp admin-create-user --user-pool-id $POOL --username shelter@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username shelter@example.com --password "CHOOSE-A-PASSWORD" --permanent
-aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username shelter@example.com --group-name SHELTER
+Do not publish secret values or credentials in the README, screenshots or source control.
 
-# Create volunteer user
-aws cognito-idp admin-create-user --user-pool-id $POOL --username volunteer@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username volunteer@example.com --password "CHOOSE-A-PASSWORD" --permanent
-aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username volunteer@example.com --group-name VOLUNTEER
-```
+### 3. Create and assign Cognito users
 
-### 3. Deploy Frontend
+The template creates these Cognito groups:
 
-```powershell
+- `DONATION_CENTRE`
+- `SHELTER`
+- `VOLUNTEER`
+- `COORDINATOR`
+
+Create test users in the deployed user pool through the Cognito console or an authorized administrative workflow, and assign each user to the appropriate group. Do not place shared demo passwords in this repository. Use unique temporary credentials and rotate or delete test accounts after a demonstration.
+
+### 4. Configure and build the frontend
+
+Set the frontend `.env` values using `UserPoolId`, `ClientId`, `ApiUrl` and the deployed region from the SAM outputs.
+
+```bash
 cd frontend
-
-# Update .env with deployed backend values
-# VITE_API_URL=<ApiUrl from SAM outputs>
-# VITE_USER_POOL_ID=<UserPoolId from SAM outputs>
-# VITE_USER_POOL_CLIENT_ID=<ClientId from SAM outputs>
-# VITE_AWS_REGION=ap-south-1
-
+npm install
 npm run build
-
-# Deploy to Amplify Hosting (or any static hosting)
-# After deployment, update SAM template with WebOrigin parameter
-# and redeploy: sam deploy --parameter-overrides WebOrigin=https://your-frontend-url.amplifyapp.com
 ```
 
-## Demo Credentials
+After the lockfile is corrected and committed, use `npm ci` for clean reproducible installs.
 
-**Donation Centre:**
-- Email: centre@example.com
-- Password: CHOOSE-A-PASSWORD
+Host the generated `frontend/dist/` directory with a static hosting provider configured for a single-page React application. The SAM template does not create frontend hosting. After hosting, update `WebOrigin` to the exact deployed frontend origin and redeploy the backend if necessary.
 
-**Shelter:**
-- Email: shelter@example.com
-- Password: CHOOSE-A-PASSWORD
+### 5. Verify the deployed system
 
-**Volunteer:**
-- Email: volunteer@example.com
-- Password: CHOOSE-A-PASSWORD
+Before presenting the project as live, verify all of the following in the target AWS account:
 
-## Testing
+- The stack deployment completed successfully.
+- The API `/health` endpoint responds.
+- Cognito sign-in returns a valid JWT for each test role.
+- Protected API endpoints reject missing or invalid JWTs.
+- Inventory and request records persist in the expected DynamoDB tables.
+- Two competing claims cannot over-allocate stock in real DynamoDB.
+- EventBridge invokes the ColdWave refresh Lambda on schedule.
+- Open-Meteo failures and stale forecast data are handled as expected.
+- SNS alerts work only when configured and the email subscription is confirmed.
+- Delivery verification, audit records and digital receipts work end to end.
 
-### Unit Tests (Backend)
+### 6. Clean up staging resources
 
-```powershell
+When the environment is no longer needed, review the stack and its data-retention implications, then remove the stack using SAM:
+
+```bash
 cd backend
-python mock_server.py  # Terminal 1
-node test.mjs          # Terminal 2
+sam delete --stack-name winteraid-backend
 ```
 
-### Must-Pass Tests
+Confirm the stack name and AWS region before deleting. Export any test evidence or data you need to retain first.
 
-1. **Concurrent Claims**: Two volunteers claim 70 and 50 units from 100 available → one succeeds, one gets 409 conflict
-2. **Idempotency**: Same claim key twice → returns same delivery, no duplicate
-3. **Authorization**: Wrong role or user → 403 Forbidden
-4. **Validation**: Quantity 0, -1, or 2.5 → 400 Bad Request
-5. **Integrity Check**: After all operations → 0 mismatches
-6. **Re-routing**: Need changes mid-route → surplus marked, can be re-routed
+---
 
-### Integration Test Flow
+## API overview
 
-1. Centre adds 100 blankets
-2. Shelter A requests 70 (HIGH urgency)
-3. Shelter B requests 50 (CRITICAL urgency)
-4. View matches → B ranks first (higher urgency)
-5. Volunteer claims 50 for B
-6. Volunteer marks PICKED_UP → IN_TRANSIT → DELIVERED
-7. Verify inventory: available=50, reserved=0, delivered=50
+The API is implemented in `backend/handler.mjs`. API Gateway uses a Cognito JWT authorizer by default; `/health` is explicitly configured without an authorizer.
 
-## Known Limitations
+| Area | Representative endpoints | Purpose |
+|---|---|---|
+| Health | `GET /health` | Unauthenticated health response |
+| Inventory | `GET/POST /inventory`, `GET /inventory/{id}/matches`, `GET /inventory/{id}/allocation` | Inventory lots, matches and allocation comparison |
+| Requests | `GET/POST /requests`, `PATCH /requests/{id}/need`, `PATCH /requests/{id}/location` | Shelter demand and updates |
+| Deliveries | `GET /deliveries/my`, `POST /deliveries/claim`, `POST /deliveries/{id}/stage`, `POST /deliveries/{id}/verify` | Claims, status changes and handover verification |
+| Delivery management | `POST /deliveries/{id}/reroute`, `POST /deliveries/{id}/return`, `GET /deliveries/{id}/receipt` | Rerouting, surplus return and receipts |
+| ColdWave | `GET /risk/overview`, `GET /risk/shelters`, `GET /risk/forecast/{shelterId}`, `POST /risk/refresh` | Forecast risk and refresh operations |
+| Dispatch | `GET /map/overview`, `GET /dispatch/tasks`, `POST /dispatch/route`, `POST /dispatch/route/claim` | Map data and dispatch planning |
+| Volunteers | `GET/PATCH /volunteers/me` | Volunteer profile and availability |
+| Simulator | `GET /simulations/presets`, `GET /simulations`, `POST /simulations/run`, `POST /simulations` | Presets, what-if runs and saved scenario history |
+| Operations | `GET /dashboard/summary`, `GET /integrity`, `GET /audit/deliveries` | Summary, reconciliation and audit information |
 
-- **Demo data only**: Seed users and organizations for demonstration
-- **No distance ranking**: matches use urgency, quantity fit and waiting time
-- **No physical verification**: App coordinates allocations, doesn't verify item quality or final delivery
-- **No maps**
+The table is a quick orientation, not a substitute for the route definitions and authorization logic in `handler.mjs`.
+
+---
+
+## Testing and verification
+
+### Automated test suites
+
+Run from `backend/` after installing dependencies:
+
+```bash
+npm test
+```
+
+The configured suites cover:
+
+- Allocation scoring, comparison metrics and allocation behaviour
+- ColdWave parsing, risk scoring, caching and upstream API error cases
+- Dispatch map data, nearest-neighbour routing and volunteer location preferences
+- Simulation validation, presets and isolated what-if scenarios
+- Delivery verification, expiry, attempt limits and concurrent completion cases
+
+The tests include in-memory/fake database behaviour for many business-logic cases. The Moto-backed test is separate. Neither local tests nor Moto establish the correctness of a production deployment; test critical DynamoDB transaction and IAM behaviour in an isolated AWS staging environment.
+
+### Current snapshot verification notes
+
+The uploaded repository snapshot was inspected on **18 December 2026**. The following checks were attempted in that snapshot:
+
+| Check | Result in supplied snapshot | Explanation |
+|---|---|---|
+| Frontend `npm run build` | **Blocked** | TypeScript cannot resolve `leaflet` and `react-leaflet`; the lockfile does not list them. `ReliefMapCanvas.tsx` also reports an implicit-`any` callback parameter in this build attempt; check whether it remains after the map packages and their types are installed. |
+| Backend `npm test` | **Not completed** | Backend dependencies were not installed in the extracted snapshot; Node could not resolve `@aws-sdk/lib-dynamodb`. Run `npm ci` in `backend/` and rerun. |
+| AWS deployment | **Not verified** | The supplied `SETUP.md` says the project has not yet been deployed or tested on AWS. |
+| Live end-to-end workflow | **Not verified** | Requires a configured backend, Cognito users, frontend environment and successful integration testing. |
+
+Update this table when checks are rerun. Only mark a check as passing after preserving the command output or another reproducible verification record.
+
+---
+
+## Security and privacy notes
+
+WinterAid is a prototype and should not be used to store sensitive shelter or beneficiary information until the following issues have been reviewed and addressed.
+
+- The HTTP API uses a Cognito JWT authorizer by default, and the handler contains role checks for several write and delivery operations.
+- The current handler returns all inventory rows from `GET /inventory` and all request rows from `GET /requests` to any authenticated caller. The delivery-audit endpoint is available to coordinators and donation-centre users and currently reads the full delivery set. Add organisation-level and object-level filtering before using real operational data.
+- Review the dashboard, risk, map, dispatch and simulation read endpoints for data minimisation and role-specific access. A protected route is not automatically a properly scoped route.
+- The frontend currently presents the same main navigation items to every signed-in role. Improve the role-specific experience, while keeping all security enforcement in the backend.
+- Keep `CodeSecret` private, use least-privilege IAM, and do not log JWTs, handover codes or sensitive location data.
+- Collect volunteer location only with clear consent and provide a way to stop sharing it.
+- Use synthetic demonstration records unless the project has appropriate consent, access controls, retention rules and operational approval for real records.
+
+This section is a development checklist, not a security certification or a statement that the application has passed a formal penetration test.
+
+## Known limitations and next steps
+
+1. **Frontend dependency lockfile:** add Leaflet packages to the lockfile, fix the remaining TypeScript error and demonstrate a clean `npm ci && npm run build`.
+2. **AWS verification:** deploy to an isolated staging account and verify Cognito, API Gateway, Lambda, all DynamoDB tables, EventBridge and optional SNS behaviour.
+3. **Data access boundaries:** add shelter-, centre- and organisation-level filtering to all list, dashboard, map, risk and audit endpoints.
+4. **Role-aware navigation:** show relevant features by role without relying on the frontend for authorization.
+5. **ColdWave validation:** evaluate scoring thresholds and time-aligned forecast features against a documented historical or synthetic test set. Keep the operational disclaimer visible.
+6. **Allocation evaluation:** compare both strategies with the same datasets and constraints; add population-weighted coverage metrics before making claims about fairness for individuals.
+7. **Routing:** integrate a road-network routing service if real road distance and ETA are required; otherwise continue labelling results as straight-line estimates.
+8. **Impact reporting:** calculate demo outcomes from application records and clearly label simulated or synthetic results. Do not claim real-world impact without field validation.
+9. **Operational readiness:** add observability, rate limiting, backup/retention practices, incident handling and a documented privacy review before real deployment.
 
 ## Team
 
 **Team CIPHER**
-- Rohan Yelapure (Backend, AWS Infrastructure)
-- Yash Gaikwad (Frontend, Integration)
 
-## AI Tools Used
-
-- Claude (Anthropic) - Architecture planning, code generation, debugging
-- GitHub Copilot - Code completion and suggestions
-
-## License
-
-MIT License - See LICENSE file
-
-## Acknowledgments
-
-Built for Winter Hacks 2026 organized by WeMakeDevs in collaboration with AWS Builder Center.
+- Rohan Yelapure — Backend and AWS infrastructure
+- Yash Gaikwad — Frontend and integration
 
 ---
+
+## Acknowledgements
+
+- [AWS Serverless Application Model (SAM)](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/what-is-sam.html)
+- [Amazon Cognito](https://docs.aws.amazon.com/cognito/)
+- [Amazon DynamoDB](https://docs.aws.amazon.com/dynamodb/)
+- [Open-Meteo](https://open-meteo.com/)
+- [Moto](https://docs.getmoto.org/)
 
