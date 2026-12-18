@@ -20,6 +20,12 @@ export function createHandler({ db = defaultDb, fetchImpl = globalThis.fetch, pu
   return async function handler(event) {
     const reply = (statusCode, body) => ({ statusCode, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+    // Phase 5: Lambda warmup invocation (keep container alive)
+    if (event?.type === "WARMUP") {
+      console.log("Warmup invocation - keeping container alive");
+      return { statusCode: 200, body: "warm" };
+    }
+
     // EventBridge Scheduler periodic ColdWave refresh invocation
     if (event?.type === "COLDWAVE_REFRESH" || event?.source === "aws.scheduler") {
       try {

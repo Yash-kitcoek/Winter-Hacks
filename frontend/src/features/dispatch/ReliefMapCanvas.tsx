@@ -47,7 +47,7 @@ function FitBounds({ points }: { points: Array<[number, number]> }) {
 
 function MapClickPicker({ active, onPick }: { active: boolean; onPick?: (lat: number, lng: number) => void }) {
   useMapEvents({
-    click(e) {
+    click(e: L.LeafletMouseEvent) {
       if (active && onPick) {
         onPick(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)));
       }
