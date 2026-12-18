@@ -10,6 +10,9 @@ import Requests from './features/requests/Requests';
 import RequestsNew from './features/requests/RequestsNew';
 import Deliveries from './features/deliveries/Deliveries';
 import DeliveryDetail from './features/deliveries/DeliveryDetail';
+import ColdWaveRadar from './features/coldwave/ColdWaveRadar';
+import LiveDispatchMap from './features/dispatch/LiveDispatchMap';
+import EmergencySimulator from './features/simulator/EmergencySimulator';
 
 function App() {
   return (
@@ -78,6 +81,30 @@ function App() {
             element={
               <ProtectedRoute>
                 <DeliveryDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/coldwave"
+            element={
+              <ProtectedRoute>
+                <ColdWaveRadar />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dispatch"
+            element={
+              <ProtectedRoute>
+                <LiveDispatchMap />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/simulator"
+            element={
+              <ProtectedRoute>
+                <EmergencySimulator />
               </ProtectedRoute>
             }
           />

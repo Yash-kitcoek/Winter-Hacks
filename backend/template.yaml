@@ -3,6 +3,9 @@ Transform: AWS::Serverless-2016-10-31
 Parameters:
   CodeSecret: { Type: String, NoEcho: true }
   WebOrigin: { Type: String, Default: 'http://localhost:5173' }
+  AlertEmail: { Type: String, Default: '' }
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
 Resources:
   Pool:
     Type: AWS::Cognito::UserPool
@@ -17,6 +20,7 @@ Resources:
   Centre: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: DONATION_CENTRE } }
   Shelter: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: SHELTER } }
   Volunteer: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: VOLUNTEER } }
+  Coordinator: { Type: AWS::Cognito::UserPoolGroup, Properties: { UserPoolId: !Ref Pool, GroupName: COORDINATOR } }
   Api:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -38,19 +42,32 @@ Resources:
       CodeUri: ./
       Handler: handler.handler
       Runtime: nodejs24.x
-      Timeout: 10
+      Timeout: 15
       MemorySize: 256
       Environment:
         Variables:
           INV: !Ref Inventory
           REQ: !Ref Requests
           DEL: !Ref Deliveries
+          RISK: !Ref RiskSnapshots
+          VOL: !Ref Volunteers
+          SIM: !Ref Simulations
+          AUDIT: !Ref DeliveryAudit
           CODE_SECRET: !Ref CodeSecret
-          REQUIRE_CODE: 'false'
+          REQUIRE_CODE: 'true'
+          ALERT_TOPIC_ARN: !If [HasAlertEmail, !Ref ColdWaveAlertTopic, '']
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Inventory }
         - DynamoDBCrudPolicy: { TableName: !Ref Requests }
         - DynamoDBCrudPolicy: { TableName: !Ref Deliveries }
+        - DynamoDBCrudPolicy: { TableName: !Ref RiskSnapshots }
+        - DynamoDBCrudPolicy: { TableName: !Ref Volunteers }
+        - DynamoDBCrudPolicy: { TableName: !Ref Simulations }
+        - DynamoDBCrudPolicy: { TableName: !Ref DeliveryAudit }
+        - !If
+          - HasAlertEmail
+          - SNSPublishMessagePolicy: { TopicName: !GetAtt ColdWaveAlertTopic.TopicName }
+          - !Ref AWS::NoValue
       Events:
         R0:
           Type: HttpApi
@@ -61,6 +78,9 @@ Resources:
         R2:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: GET, Path: '/inventory/{id}/matches' }
+        R2a:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/inventory/{id}/allocation' }
         R3:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: GET, Path: '/requests' }
@@ -76,12 +96,27 @@ Resources:
         R6a:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: GET, Path: '/deliveries/{id}' }
+        R6b:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/deliveries/{id}/code' }
+        R6c:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/code/refresh' }
+        R6d:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/deliveries/{id}/receipt' }
         R7:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/claim' }
         R8:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/stage' }
+        R8a:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/verify' }
+        R32:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/audit/deliveries' }
         R9:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: POST, Path: '/deliveries/{id}/reroute' }
@@ -100,6 +135,54 @@ Resources:
         R13:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Method: GET, Path: '/health', Auth: { Authorizer: NONE } }
+        R16:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: PATCH, Path: '/requests/{id}/location' }
+        R17:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/risk/overview' }
+        R18:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/risk/shelters' }
+        R19:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/risk/forecast/{shelterId}' }
+        R20:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/risk/refresh' }
+        R21:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/map/overview' }
+        R22:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/dispatch/tasks' }
+        R23:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/dispatch/route' }
+        R24:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/dispatch/route/claim' }
+        R25:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/volunteers/me' }
+        R26:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: PATCH, Path: '/volunteers/me' }
+        R27:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/simulations/presets' }
+        R28:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/simulations' }
+        R29:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/simulations/{id}' }
+        R30:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/simulations/run' }
+        R31:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/simulations' }
   Inventory:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -118,6 +201,70 @@ Resources:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions: [{ AttributeName: deliveryId, AttributeType: S }]
       KeySchema: [{ AttributeName: deliveryId, KeyType: HASH }]
+  RiskSnapshots:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: shelterId, AttributeType: S }]
+      KeySchema: [{ AttributeName: shelterId, KeyType: HASH }]
+  Volunteers:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: volunteerId, AttributeType: S }]
+      KeySchema: [{ AttributeName: volunteerId, KeyType: HASH }]
+  Simulations:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: simulationId, AttributeType: S }]
+      KeySchema: [{ AttributeName: simulationId, KeyType: HASH }]
+  DeliveryAudit:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: auditId, AttributeType: S }]
+      KeySchema: [{ AttributeName: auditId, KeyType: HASH }]
+  ColdWaveSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeWinterAidLambda
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Fn.Arn
+  ColdWaveRefreshSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Periodic Open-Meteo ColdWave forecast refresh every 30 minutes
+      FlexibleTimeWindow: { Mode: FLEXIBLE, MaximumWindowInMinutes: 5 }
+      ScheduleExpression: rate(30 minutes)
+      State: ENABLED
+      Target:
+        Arn: !GetAtt Fn.Arn
+        RoleArn: !GetAtt ColdWaveSchedulerRole.Arn
+        Input: '{"type":"COLDWAVE_REFRESH"}'
+  ColdWaveAlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmail
+    Properties:
+      DisplayName: WinterAid ColdWave Alerts
+  ColdWaveAlertEmailSub:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref ColdWaveAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
 Outputs:
   ApiUrl: { Value: !GetAtt Api.ApiEndpoint }
   UserPoolId: { Value: !Ref Pool }

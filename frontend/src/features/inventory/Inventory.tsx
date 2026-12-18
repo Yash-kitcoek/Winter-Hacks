@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { InventoryLot } from '../../lib/types';
+import { AppShell } from '../../components/AppShell';
 
 export default function Inventory() {
   const [lots, setLots] = useState<InventoryLot[]>([]);
@@ -42,19 +43,7 @@ export default function Inventory() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to="/dashboard" className="text-xl font-bold text-gray-900">
-                WinterAid
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
+    <AppShell>
       <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
           <div className="flex justify-between items-center mb-6">
@@ -134,6 +123,6 @@ export default function Inventory() {
           )}
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

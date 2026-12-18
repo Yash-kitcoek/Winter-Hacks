@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { ShelterRequest, Delivery } from '../../lib/types';
+import { AppShell } from '../../components/AppShell';
 
 export default function Requests() {
   const [requests, setRequests] = useState<ShelterRequest[]>([]);
@@ -64,19 +65,7 @@ export default function Requests() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to="/dashboard" className="text-xl font-bold text-gray-900">
-                WinterAid
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
+    <AppShell>
       <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
           <div className="flex justify-between items-center mb-6">
@@ -135,8 +124,18 @@ export default function Requests() {
                           <div className="mt-2">
                             <p className="text-sm text-gray-900">{request.name}</p>
                             <button onClick={() => changeNeed(request)} className="text-sm text-blue-600 underline">Change need</button>
-                            {codes.filter((d) => d.requestId === request.requestId && d.handoverCode && !['DELIVERED', 'CANCELLED'].includes(d.stage)).map((d) => (
-                              <p key={d.deliveryId} className="text-sm">{d.qty} units, {d.stage}. Handover code: <b>{d.handoverCode}</b></p>
+                            {codes.filter((d) => d.requestId === request.requestId && !['CANCELLED'].includes(d.stage)).map((d) => (
+                              <div key={d.deliveryId} className="mt-2 rounded bg-sky-50 border border-sky-200 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                  {d.qty} units • <strong>{d.stage}</strong>
+                                  {d.handoverCode && d.stage !== 'DELIVERED' && (
+                                    <> • Handover code: <b className="font-mono text-sm">{d.handoverCode}</b></>
+                                  )}
+                                </span>
+                                <Link to={`/deliveries/${d.deliveryId}`} className="font-semibold text-sky-700 underline">
+                                  {d.stage === 'DELIVERED' ? 'View Receipt & Audit' : 'Inspect Delivery'}
+                                </Link>
+                              </div>
                             ))}
                           </div>
                           <div className="mt-2 sm:flex sm:justify-between">
@@ -161,6 +160,6 @@ export default function Requests() {
           )}
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

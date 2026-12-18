@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Delivery } from '../../lib/types';
+import { AppShell } from '../../components/AppShell';
 
 export default function Deliveries() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -49,19 +50,7 @@ export default function Deliveries() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to="/dashboard" className="text-xl font-bold text-gray-900">
-                WinterAid
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
+    <AppShell>
       <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">
@@ -97,10 +86,21 @@ export default function Deliveries() {
                         <div className="flex items-center justify-between">
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
-                              <p className="text-sm font-medium text-purple-600 truncate">
+                              <p className="text-sm font-medium text-purple-700 truncate">
+                                {delivery.shelterName ? `${delivery.shelterName} • ` : ''}
                                 Delivery #{delivery.deliveryId.slice(4, 12)}
                               </p>
-                              <div className="ml-2 flex-shrink-0 flex">
+                              <div className="ml-2 flex-shrink-0 flex items-center gap-1.5">
+                                {delivery.verificationStatus === 'VERIFIED' && (
+                                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                                    Verified
+                                  </span>
+                                )}
+                                {(delivery.attempts || 0) >= 5 && (
+                                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                    Locked
+                                  </span>
+                                )}
                                 <p
                                   className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStageColor(
                                     delivery.stage
@@ -138,6 +138,6 @@ export default function Deliveries() {
           )}
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

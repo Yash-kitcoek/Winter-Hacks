@@ -4,13 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test coldwave.test.mjs allocator.test.mjs routing.test.mjs simulator.test.mjs verification.test.mjs",
+    "test:moto": "node test.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1192.0",
+    "@aws-sdk/client-sns": "^3.1192.0",
     "@aws-sdk/lib-dynamodb": "^3.1192.0"
   }
 }

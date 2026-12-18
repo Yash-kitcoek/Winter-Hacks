@@ -48,3 +48,8 @@ coverage/
 .cache/
 *.bak
 *.tmp
+
+# Environment variables
+.env
+.env.*
+!.env.example

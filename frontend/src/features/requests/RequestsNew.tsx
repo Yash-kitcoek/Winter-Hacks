@@ -2,12 +2,17 @@ import { useState, FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { ItemType, Urgency } from '../../lib/types';
+import { AppShell } from '../../components/AppShell';
+import { LocationFields, LocationFormValues, parseOptionalLocation } from '../../components/LocationFields';
 
 export default function RequestsNew() {
   const [itemType, setItemType] = useState<ItemType>('BLANKET');
   const [qty, setQty] = useState('');
   const [urgency, setUrgency] = useState<Urgency>('NORMAL');
   const [name, setName] = useState('');
+  const [peopleAffected, setPeopleAffected] = useState('');
+  const [vulnerablePeopleCount, setVulnerablePeopleCount] = useState('');
+  const [location, setLocation] = useState<LocationFormValues>({ lat: '', lng: '', label: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -18,9 +23,43 @@ export default function RequestsNew() {
     setLoading(true);
 
     try {
-      const quantity = parseInt(qty);
+      const quantity = parseInt(qty, 10);
       if (quantity <= 0 || !Number.isInteger(quantity)) {
         setError('Quantity must be a positive whole number');
+        setLoading(false);
+        return;
+      }
+
+      let parsedPeople: number | undefined;
+      if (peopleAffected.trim()) {
+        const count = Number(peopleAffected);
+        if (!Number.isInteger(count) || count <= 0) {
+          setError('People affected must be a positive whole number');
+          setLoading(false);
+          return;
+        }
+        parsedPeople = count;
+      }
+
+      let parsedVulnerable: number | undefined;
+      if (vulnerablePeopleCount.trim()) {
+        const vCount = Number(vulnerablePeopleCount);
+        if (!Number.isInteger(vCount) || vCount < 0) {
+          setError('Vulnerable people count must be a non-negative whole number');
+          setLoading(false);
+          return;
+        }
+        if (parsedPeople !== undefined && vCount > parsedPeople) {
+          setError('Vulnerable people count cannot exceed total people affected');
+          setLoading(false);
+          return;
+        }
+        parsedVulnerable = vCount;
+      }
+
+      const locResult = parseOptionalLocation(location);
+      if (locResult.error) {
+        setError(locResult.error);
         setLoading(false);
         return;
       }
@@ -30,6 +69,9 @@ export default function RequestsNew() {
         qty: quantity,
         urgency,
         name,
+        ...(parsedPeople !== undefined ? { peopleAffected: parsedPeople } : {}),
+        ...(parsedVulnerable !== undefined ? { vulnerablePeopleCount: parsedVulnerable } : {}),
+        ...(locResult.location ? { location: locResult.location } : {}),
       });
 
       navigate('/requests');
@@ -41,19 +83,7 @@ export default function RequestsNew() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to="/dashboard" className="text-xl font-bold text-gray-900">
-                WinterAid
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
+    <AppShell>
       <div className="max-w-3xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
           <div className="mb-6">
@@ -138,6 +168,44 @@ export default function RequestsNew() {
                   </select>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="peopleAffected" className="block text-sm font-medium text-gray-700">
+                      People Affected (Optional)
+                    </label>
+                    <input
+                      type="number"
+                      id="peopleAffected"
+                      min="1"
+                      step="1"
+                      value={peopleAffected}
+                      onChange={(e) => setPeopleAffected(e.target.value)}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      placeholder="Total occupants needing winter items"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="vulnerablePeopleCount" className="block text-sm font-medium text-gray-700">
+                      Vulnerable People Count (Optional)
+                    </label>
+                    <input
+                      type="number"
+                      id="vulnerablePeopleCount"
+                      min="0"
+                      step="1"
+                      value={vulnerablePeopleCount}
+                      onChange={(e) => setVulnerablePeopleCount(e.target.value)}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                      placeholder="Elderly / children / high-exposure count"
+                    />
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      Aggregate count only — do not enter names or medical details.
+                    </p>
+                  </div>
+                </div>
+
+                <LocationFields value={location} onChange={setLocation} />
+
                 {error && (
                   <div className="rounded-md bg-red-50 p-4">
                     <div className="text-sm text-red-700">{error}</div>
@@ -164,6 +232,6 @@ export default function RequestsNew() {
           </div>
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

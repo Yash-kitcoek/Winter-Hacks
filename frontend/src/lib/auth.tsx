@@ -19,6 +19,17 @@ interface User {
   username: string;
   userId: string;
   role?: string;
+  roles?: string[];
+}
+
+function extractRoles(rawGroups: unknown): string[] {
+  if (Array.isArray(rawGroups)) {
+    return rawGroups.map(String).filter(Boolean);
+  }
+  if (typeof rawGroups === 'string') {
+    return rawGroups.replace(/[\[\]"]/g, '').split(/[ ,]+/).filter(Boolean);
+  }
+  return [];
 }
 
 interface AuthContextType {
@@ -42,9 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function checkAuth() {
     try {
       const currentUser = await getCurrentUser();
+      const session = await fetchAuthSession();
+      const rawGroups = session.tokens?.idToken?.payload?.['cognito:groups'];
+      const roles = extractRoles(rawGroups);
       setUser({
         username: currentUser.username,
         userId: currentUser.userId,
+        role: roles[0],
+        roles,
       });
     } catch {
       setUser(null);
