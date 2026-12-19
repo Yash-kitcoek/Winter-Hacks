@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { InventoryLot } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
+import { PageHeader, PageLoading, QtyBar, buttonPrimary, buttonSecondary, card } from '../../components/ui';
+import { Icon } from '../../components/Icon';
 
 export default function Inventory() {
   const [lots, setLots] = useState<InventoryLot[]>([]);
@@ -34,94 +36,71 @@ export default function Inventory() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-xl">Loading inventory...</div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="Loading inventory…" />;
+
+  const prettyId = (id: string) => id.replace(/^centre-/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Inventory</h2>
-            <Link
-              to="/inventory/new"
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
-            >
-              Add Donation
-            </Link>
+      <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <PageHeader
+          title="Inventory"
+          subtitle="Donation lots across collection centres. Find equity-ranked shelter matches for any lot with stock."
+          action={
+            <>
+              <button onClick={runCheck} className={buttonSecondary}>Run integrity check</button>
+              <Link to="/inventory/new" className={buttonPrimary}><Icon name="plus" className="h-4 w-4" />Add donation</Link>
+            </>
+          }
+        />
+
+        {check && <p className="mb-4 rounded-lg bg-slate-100 px-4 py-2 text-sm text-slate-700">{check}</p>}
+        {error && <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</div>}
+
+        {lots.length === 0 ? (
+          <div className={`${card} px-6 py-16 text-center`}>
+            <Icon name="box" className="mx-auto h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-sm text-slate-500">No inventory lots yet.</p>
+            <Link to="/inventory/new" className={`${buttonPrimary} mt-4`}>Add first donation</Link>
           </div>
-
-          <button onClick={runCheck} className="mb-4 px-4 py-2 text-sm rounded-md border bg-white">Run integrity check</button>
-          {check && <p className="mb-4 text-sm font-medium">{check}</p>}
-
-          {error && (
-            <div className="rounded-md bg-red-50 p-4 mb-4">
-              <div className="text-sm text-red-700">{error}</div>
-            </div>
-          )}
-
-          {lots.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">No inventory lots yet.</p>
-              <Link
-                to="/inventory/new"
-                className="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
-              >
-                Add First Donation
-              </Link>
-            </div>
-          ) : (
-            <div className="bg-white shadow overflow-hidden sm:rounded-md">
-              <ul className="divide-y divide-gray-200">
-                {lots.map((lot) => (
-                  <li key={lot.inventoryId}>
-                    <div className="px-4 py-4 sm:px-6">
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-blue-600 truncate">
-                              {lot.itemType}
-                            </p>
-                            <div className="ml-2 flex-shrink-0 flex">
-                              <p className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                                Available: {lot.availableQty}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="mt-2 sm:flex sm:justify-between">
-                            <div className="sm:flex">
-                              <p className="flex items-center text-sm text-gray-500">
-                                Total: {lot.totalQty} | Reserved: {lot.reservedQty} | Delivered: {lot.deliveredQty}
-                              </p>
-                            </div>
-                            <div className="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
-                              <p>
-                                Created: {new Date(lot.createdAt).toLocaleDateString()}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                        {lot.availableQty > 0 && (
-                          <Link
-                            to={`/inventory/${lot.inventoryId}/matches`}
-                            className="ml-4 inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
-                          >
-                            Find Matches
-                          </Link>
-                        )}
-                      </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {lots.map((lot) => (
+              <li key={lot.inventoryId} className={`${card} flex flex-col p-5`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600"><Icon name="box" /></span>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{lot.itemType.charAt(0) + lot.itemType.slice(1).toLowerCase()}</p>
+                      <p className="text-xs text-slate-500">{prettyId(lot.centreId)}</p>
                     </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${lot.availableQty > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                    {lot.availableQty > 0 ? `${lot.availableQty} available` : 'Fully allocated'}
+                  </span>
+                </div>
+                <div className="mt-5">
+                  <QtyBar
+                    total={lot.totalQty}
+                    parts={[
+                      { label: 'Delivered', value: lot.deliveredQty, className: 'bg-emerald-500' },
+                      { label: 'Reserved', value: lot.reservedQty, className: 'bg-amber-400' },
+                      { label: 'Available', value: lot.availableQty, className: 'bg-sky-500' },
+                    ]}
+                  />
+                </div>
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <span className="text-xs text-slate-400">{lot.totalQty} units · {new Date(lot.createdAt).toLocaleDateString()}</span>
+                  {lot.availableQty > 0 && (
+                    <Link to={`/inventory/${lot.inventoryId}/matches`} className="inline-flex items-center gap-1 text-sm font-semibold text-sky-600 hover:text-sky-800">
+                      Find matches <Icon name="arrow" className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </AppShell>
   );

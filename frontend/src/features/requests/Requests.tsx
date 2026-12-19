@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { ShelterRequest, Delivery } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
+import { PageHeader, PageLoading, QtyBar, buttonPrimary, card } from '../../components/ui';
+import { Icon } from '../../components/Icon';
 
 export default function Requests() {
   const [requests, setRequests] = useState<ShelterRequest[]>([]);
@@ -41,125 +43,86 @@ export default function Requests() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-xl">Loading requests...</div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="Loading requests…" />;
 
-  const getUrgencyColor = (urgency: string) => {
-    switch (urgency) {
-      case 'CRITICAL':
-        return 'bg-red-100 text-red-800';
-      case 'HIGH':
-        return 'bg-orange-100 text-orange-800';
-      case 'NORMAL':
-        return 'bg-blue-100 text-blue-800';
-      case 'LOW':
-        return 'bg-gray-100 text-gray-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
+  const urgencyClass: Record<string, string> = {
+    CRITICAL: 'bg-rose-50 text-rose-700 ring-rose-200',
+    HIGH: 'bg-orange-50 text-orange-700 ring-orange-200',
+    NORMAL: 'bg-sky-50 text-sky-700 ring-sky-200',
+    LOW: 'bg-slate-100 text-slate-600 ring-slate-200',
   };
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Shelter Requests</h2>
-            <Link
-              to="/requests/new"
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700"
-            >
-              Create Request
-            </Link>
+      <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <PageHeader
+          title="Shelter requests"
+          subtitle="What each shelter still needs, and how much is reserved or already delivered."
+          action={<Link to="/requests/new" className={buttonPrimary}><Icon name="plus" className="h-4 w-4" />New request</Link>}
+        />
+
+        {error && <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</div>}
+
+        {requests.length === 0 ? (
+          <div className={`${card} px-6 py-16 text-center`}>
+            <Icon name="clipboard" className="mx-auto h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-sm text-slate-500">No requests yet.</p>
+            <Link to="/requests/new" className={`${buttonPrimary} mt-4`}>Create first request</Link>
           </div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {[...requests].sort((a, b) => URGENCY_ORDER.indexOf(a.urgency) - URGENCY_ORDER.indexOf(b.urgency)).map((request) => (
+              <li key={request.requestId} className={`${card} p-5`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{request.name || 'Shelter request'}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {request.itemType.charAt(0) + request.itemType.slice(1).toLowerCase()}
+                      {request.peopleAffected ? ` · ${request.peopleAffected} people` : ''}
+                      {request.vulnerablePeopleCount ? ` · ${request.vulnerablePeopleCount} vulnerable` : ''}
+                    </p>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${urgencyClass[request.urgency] ?? urgencyClass.LOW}`}>
+                    {request.urgency}
+                  </span>
+                </div>
 
-          {error && (
-            <div className="rounded-md bg-red-50 p-4 mb-4">
-              <div className="text-sm text-red-700">{error}</div>
-            </div>
-          )}
+                <div className="mt-5">
+                  <QtyBar
+                    total={request.requestedQty}
+                    parts={[
+                      { label: 'Fulfilled', value: request.fulfilledQty, className: 'bg-emerald-500' },
+                      { label: 'Reserved', value: request.reservedQty, className: 'bg-amber-400' },
+                      { label: 'Open', value: request.openQty, className: 'bg-rose-400' },
+                    ]}
+                  />
+                </div>
 
-          {requests.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">No requests yet.</p>
-              <Link
-                to="/requests/new"
-                className="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700"
-              >
-                Create First Request
-              </Link>
-            </div>
-          ) : (
-            <div className="bg-white shadow overflow-hidden sm:rounded-md">
-              <ul className="divide-y divide-gray-200">
-                {requests.map((request) => (
-                  <li key={request.requestId}>
-                    <div className="px-4 py-4 sm:px-6">
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-3">
-                              <p className="text-sm font-medium text-green-600 truncate">
-                                {request.itemType}
-                              </p>
-                              <span
-                                className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getUrgencyColor(
-                                  request.urgency
-                                )}`}
-                              >
-                                {request.urgency}
-                              </span>
-                            </div>
-                            <div className="ml-2 flex-shrink-0 flex">
-                              <p className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                                Open: {request.openQty}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="mt-2">
-                            <p className="text-sm text-gray-900">{request.name}</p>
-                            <button onClick={() => changeNeed(request)} className="text-sm text-blue-600 underline">Change need</button>
-                            {codes.filter((d) => d.requestId === request.requestId && !['CANCELLED'].includes(d.stage)).map((d) => (
-                              <div key={d.deliveryId} className="mt-2 rounded bg-sky-50 border border-sky-200 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-                                <span>
-                                  {d.qty} units • <strong>{d.stage}</strong>
-                                  {d.handoverCode && d.stage !== 'DELIVERED' && (
-                                    <> • Handover code: <b className="font-mono text-sm">{d.handoverCode}</b></>
-                                  )}
-                                </span>
-                                <Link to={`/deliveries/${d.deliveryId}`} className="font-semibold text-sky-700 underline">
-                                  {d.stage === 'DELIVERED' ? 'View Receipt & Audit' : 'Inspect Delivery'}
-                                </Link>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="mt-2 sm:flex sm:justify-between">
-                            <div className="sm:flex">
-                              <p className="flex items-center text-sm text-gray-500">
-                                Requested: {request.requestedQty} | Reserved: {request.reservedQty} | Fulfilled: {request.fulfilledQty}
-                              </p>
-                            </div>
-                            <div className="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
-                              <p>
-                                Created: {new Date(request.createdAt).toLocaleDateString()}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </li>
+                {codes.filter((d) => d.requestId === request.requestId && !['CANCELLED'].includes(d.stage)).map((d) => (
+                  <div key={d.deliveryId} className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-slate-700 ring-1 ring-sky-200">
+                    <span>
+                      {d.qty} units · <strong>{d.stage.replace('_', ' ')}</strong>
+                      {d.handoverCode && d.stage !== 'DELIVERED' && (
+                        <> · Handover code <b className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-sm tracking-widest text-slate-900 ring-1 ring-sky-200">{d.handoverCode}</b></>
+                      )}
+                    </span>
+                    <Link to={`/deliveries/${d.deliveryId}`} className="font-semibold text-sky-700 hover:text-sky-900">
+                      {d.stage === 'DELIVERED' ? 'View receipt' : 'Inspect delivery'}
+                    </Link>
+                  </div>
                 ))}
-              </ul>
-            </div>
-          )}
-        </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <span className="text-xs text-slate-400">{request.requestedQty} requested · {new Date(request.createdAt).toLocaleDateString()}</span>
+                  <button onClick={() => changeNeed(request)} className="text-sm font-semibold text-sky-600 hover:text-sky-800">Change need</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </AppShell>
   );
 }
+
+const URGENCY_ORDER = ['CRITICAL', 'HIGH', 'NORMAL', 'LOW'];

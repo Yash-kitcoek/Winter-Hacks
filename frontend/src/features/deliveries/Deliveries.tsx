@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Delivery } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
+import { PageLoading } from '../../components/ui';
 
 export default function Deliveries() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -25,11 +26,7 @@ export default function Deliveries() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-xl">Loading deliveries...</div>
-      </div>
-    );
+    return <PageLoading label="Loading deliveries…" />;
   }
 
   const getStageColor = (stage: string) => {
@@ -51,9 +48,9 @@ export default function Deliveries() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">
+      <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <div className="">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 mb-6">
             My Deliveries
           </h2>
 
@@ -68,13 +65,13 @@ export default function Deliveries() {
               <p className="text-gray-500">No deliveries yet.</p>
               <Link
                 to="/inventory"
-                className="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+                className="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-sky-600 hover:bg-sky-700"
               >
                 Find Available Stock
               </Link>
             </div>
           ) : (
-            <div className="bg-white shadow overflow-hidden sm:rounded-md">
+            <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 overflow-hidden">
               <ul className="divide-y divide-gray-200">
                 {deliveries.map((delivery) => (
                   <li key={delivery.deliveryId}>

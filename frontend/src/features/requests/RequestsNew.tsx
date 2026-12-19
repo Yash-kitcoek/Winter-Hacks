@@ -84,18 +84,18 @@ export default function RequestsNew() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0">
+      <div className="max-w-3xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <div className="">
           <div className="mb-6">
             <Link
               to="/requests"
-              className="text-sm text-blue-600 hover:text-blue-800"
+              className="text-sm text-sky-600 hover:text-sky-800"
             >
               ← Back to Requests
             </Link>
           </div>
 
-          <div className="bg-white shadow sm:rounded-lg">
+          <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200">
             <div className="px-4 py-5 sm:p-6">
               <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">
                 Create Shelter Request
@@ -222,7 +222,7 @@ export default function RequestsNew() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50"
                   >
                     {loading ? 'Creating...' : 'Create Request'}
                   </button>

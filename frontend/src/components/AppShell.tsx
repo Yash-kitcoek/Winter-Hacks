@@ -1,120 +1,164 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { DEMO_MODE } from '../lib/demo';
+import { Icon, IconName } from './Icon';
 
-const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Operations' },
-  { to: '/coldwave', label: 'ColdWave Radar' },
-  { to: '/dispatch', label: 'Map & Dispatch' },
-  { to: '/simulator', label: 'Simulator' },
-  { to: '/inventory', label: 'Inventory' },
-  { to: '/requests', label: 'Requests' },
-  { to: '/deliveries', label: 'Deliveries' },
+const NAV_SECTIONS: { title: string; items: { to: string; label: string; icon: IconName }[] }[] = [
+  {
+    title: 'Overview',
+    items: [{ to: '/dashboard', label: 'Operations', icon: 'home' }],
+  },
+  {
+    title: 'Intelligence',
+    items: [
+      { to: '/coldwave', label: 'ColdWave Radar', icon: 'snowflake' },
+      { to: '/dispatch', label: 'Map & Dispatch', icon: 'map' },
+      { to: '/simulator', label: 'What-If Simulator', icon: 'flask' },
+    ],
+  },
+  {
+    title: 'Logistics',
+    items: [
+      { to: '/inventory', label: 'Inventory', icon: 'box' },
+      { to: '/requests', label: 'Shelter Requests', icon: 'clipboard' },
+      { to: '/deliveries', label: 'Deliveries', icon: 'truck' },
+    ],
+  },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+const formatRole = (role?: string) => (role ? role.replace('_', ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : '');
+
+function Brand() {
+  return (
+    <Link to="/dashboard" className="flex items-center gap-3 px-2">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-lg shadow-sky-500/20">
+        <Icon name="snowflake" className="h-5 w-5" />
+      </span>
+      <span className="leading-tight">
+        <span className="block text-base font-bold tracking-tight text-white">WinterAid</span>
+        <span className="block text-[11px] font-medium uppercase tracking-wider text-sky-300/80">Relief Ops</span>
+      </span>
+    </Link>
+  );
+}
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const isActive = (path: string) => pathname === path || pathname.startsWith(path + '/');
+  const initials = (user?.username || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+  return (
+    <div className="flex h-full flex-col bg-slate-900 px-3 py-5">
+      <Brand />
+
+      <nav aria-label="Main" className="mt-8 flex-1 space-y-6 overflow-y-auto">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.title}>
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{section.title}</p>
+            <ul className="mt-2 space-y-1">
+              {section.items.map((item) => {
+                const active = isActive(item.to);
+                return (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                        active ? 'bg-sky-500/15 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <Icon name={item.icon} className={`h-5 w-5 ${active ? 'text-sky-300' : 'text-slate-500 group-hover:text-slate-300'}`} />
+                      {item.label}
+                      {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-sky-400" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="mt-6 space-y-3">
+        {DEMO_MODE && (
+          <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+            Local demo mode · DynamoDB Local
+          </p>
+        )}
+        <div className="flex items-center gap-3 rounded-xl bg-slate-800/60 p-3">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold text-slate-200">
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-white">{user?.username}</p>
+            <p className="truncate text-xs text-sky-300">{formatRole(user?.role)}</p>
+          </div>
+          <button
+            onClick={logout}
+            title="Sign out"
+            aria-label="Sign out"
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          >
+            <Icon name="logout" className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isActive = (path: string) =>
-    location.pathname === path || location.pathname.startsWith(path + '/');
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <nav className="bg-slate-900 text-white shadow-sm border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            <div className="flex items-center space-x-8">
-              <Link to="/dashboard" className="flex items-center space-x-2">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-sky-500 text-white font-bold text-sm">
-                  WA
-                </span>
-                <div>
-                  <span className="text-lg font-bold tracking-tight text-white">WinterAid</span>
-                  <span className="hidden sm:inline-block ml-2 text-xs text-sky-300 font-medium">
-                    Relief Ops
-                  </span>
-                </div>
-              </Link>
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-800 lg:block">
+        <SidebarContent />
+      </aside>
 
-              <div className="hidden md:flex items-center space-x-1">
-                {NAV_ITEMS.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      isActive(item.to)
-                        ? 'bg-slate-800 text-sky-300'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
+      {/* Mobile top bar + drawer */}
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-slate-900 px-4 lg:hidden">
+        <Brand />
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open navigation"
+          aria-expanded={menuOpen}
+          className="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+        >
+          <Icon name="menu" />
+        </button>
+      </header>
 
-            <div className="hidden md:flex items-center space-x-4">
-              {user?.role && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-900 text-sky-200 border border-sky-700">
-                  {user.role.replace('_', ' ')}
-                </span>
-              )}
-              <span className="text-sm text-slate-300 truncate max-w-[180px]">{user?.username}</span>
-              <button
-                onClick={logout}
-                className="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
-              >
-                Logout
-              </button>
-            </div>
-
-            <div className="md:hidden">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                className="px-3 py-2 rounded-md text-sm text-slate-200 hover:bg-slate-800"
-                aria-label="Toggle navigation"
-              >
-                {menuOpen ? 'Close' : 'Menu'}
-              </button>
-            </div>
+      {menuOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+          <div className="relative h-full w-72 max-w-[85%] shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close navigation"
+              className="absolute right-3 top-5 z-10 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              <Icon name="close" />
+            </button>
+            <SidebarContent onNavigate={() => setMenuOpen(false)} />
           </div>
         </div>
+      )}
 
-        {menuOpen && (
-          <div className="md:hidden border-t border-slate-800 px-4 py-3 space-y-1">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMenuOpen(false)}
-                className={`block px-3 py-2 rounded-md text-sm font-medium ${
-                  isActive(item.to)
-                    ? 'bg-slate-800 text-sky-300'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-            <div className="pt-2 mt-2 border-t border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-300">
-                {user?.username} {user?.role ? `(${user.role})` : ''}
-              </span>
-              <button
-                onClick={logout}
-                className="px-3 py-1 rounded text-xs bg-slate-800 text-slate-200"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        )}
-      </nav>
-
-      <main>{children}</main>
+      <main className="lg:pl-64">{children}</main>
     </div>
   );
 }

@@ -245,7 +245,7 @@ export default function DeliveryDetail() {
         )}
 
         {/* Delivery Summary Card */}
-        <div className="bg-white shadow-sm border border-slate-200 overflow-hidden rounded-lg">
+        <div className="bg-white shadow-sm ring-1 ring-slate-200 overflow-hidden rounded-2xl">
           <div className="px-5 py-4 border-b border-slate-200">
             <h2 className="text-lg font-bold text-slate-900">
               {delivery.shelterName || 'Relief Delivery'} • {delivery.qty} {delivery.itemType || 'units'}
@@ -364,7 +364,7 @@ export default function DeliveryDetail() {
 
         {/* Volunteer Handover & Stage Actions */}
         {canAdvance() && nextStage && (
-          <div className="bg-white shadow-sm border border-slate-200 rounded-lg p-5 space-y-4">
+          <div className="bg-white shadow-sm ring-1 ring-slate-200 rounded-2xl p-5 space-y-4">
             <h3 className="text-base font-bold text-slate-900">
               {nextStage === 'DELIVERED' ? 'Mandatory Handover Verification' : 'Advance Delivery Stage'}
             </h3>
@@ -419,7 +419,7 @@ export default function DeliveryDetail() {
             <button
               onClick={() => updateStage(nextStage)}
               disabled={updating || (nextStage === 'DELIVERED' && isLocked)}
-              className="w-full inline-flex justify-center items-center px-4 py-3 border border-transparent text-sm font-semibold rounded-md text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50"
+              className="w-full inline-flex justify-center items-center px-4 py-3 border border-transparent text-sm font-semibold rounded-md text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50"
             >
               {updating
                 ? 'Verifying...'
@@ -436,7 +436,7 @@ export default function DeliveryDetail() {
         )}
 
         {/* Immutable Audit History */}
-        <div className="bg-white shadow-sm border border-slate-200 rounded-lg p-5 space-y-3">
+        <div className="bg-white shadow-sm ring-1 ring-slate-200 rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-slate-900">Immutable Delivery Audit Trail</h3>
             <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">

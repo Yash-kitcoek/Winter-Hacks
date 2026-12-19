@@ -7,8 +7,9 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-xl">Loading...</div>
+      <div className="flex min-h-screen items-center justify-center bg-slate-50" role="status">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-sky-500" />
+        <span className="sr-only">Loading</span>
       </div>
     );
   }

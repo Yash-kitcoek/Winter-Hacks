@@ -2,5 +2,5 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; color: #213547; background: #f9fafb; }
-body { margin: 0; min-width: 320px; }
+:root { color-scheme: light; color: #0f172a; background: #f8fafc; }
+body { margin: 0; min-width: 320px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }

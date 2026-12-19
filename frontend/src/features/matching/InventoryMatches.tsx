@@ -132,8 +132,8 @@ export default function InventoryMatches() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        <div className="px-4 py-6 sm:px-0 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <Link
@@ -178,7 +178,7 @@ export default function InventoryMatches() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Shelter Priority Ranking */}
-              <div className="lg:col-span-2 bg-white shadow-sm border border-slate-200 overflow-hidden sm:rounded-lg">
+              <div className="lg:col-span-2 bg-white shadow-sm ring-1 ring-slate-200 overflow-hidden rounded-2xl">
                 <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                   <h3 className="text-base font-semibold text-slate-900">
                     Shelter Priority Ranking ({matches.length})
@@ -257,7 +257,7 @@ export default function InventoryMatches() {
               {/* Explanation Panel & Secure Claim Execution */}
               <div className="space-y-6">
                 {activeMatch && (
-                  <div className="bg-white shadow-sm border border-slate-200 rounded-lg p-5 space-y-4">
+                  <div className="bg-white shadow-sm ring-1 ring-slate-200 rounded-2xl p-5 space-y-4">
                     <div className="flex items-start justify-between">
                       <div>
                         <h3 className="text-base font-semibold text-slate-900">
@@ -314,7 +314,7 @@ export default function InventoryMatches() {
                 )}
 
                 {selectedRequest && (
-                  <div className="bg-white shadow-sm border border-slate-200 rounded-lg p-5">
+                  <div className="bg-white shadow-sm ring-1 ring-slate-200 rounded-2xl p-5">
                     <h3 className="text-base font-semibold text-slate-900 mb-3">
                       Execute Atomic Claim
                     </h3>
@@ -342,7 +342,7 @@ export default function InventoryMatches() {
                         <button
                           type="submit"
                           disabled={claiming}
-                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50"
+                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50"
                         >
                           {claiming ? 'Claiming...' : 'Claim Delivery (Atomic Transaction)'}
                         </button>
