@@ -4,6 +4,7 @@ export interface LocationFormValues {
   label: string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- small helper used with this form
 export function parseOptionalLocation(values: LocationFormValues):
   | { location?: { lat: number; lng: number; label?: string }; error?: string } {
   const latRaw = values.lat.trim();

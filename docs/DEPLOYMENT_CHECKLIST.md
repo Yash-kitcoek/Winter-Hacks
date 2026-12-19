@@ -31,7 +31,7 @@
 - [ ] shelter@example.com created with SHELTER group
 - [ ] volunteer@example.com created with VOLUNTEER group
 - [ ] coordinator@example.com created with COORDINATOR group
-- [ ] All users have password: WinterAid2026!
+- [ ] All users have password: <YOUR-DEMO-PASSWORD>
 - [ ] Verified: `aws cognito-idp list-users --user-pool-id <POOL>` shows 4 users
 
 ### Handoff to Yash
@@ -56,7 +56,7 @@
 - [ ] `npm run dev` starts successfully
 - [ ] Browser opens to http://localhost:5173
 - [ ] Login page appears
-- [ ] Can login with centre@example.com / WinterAid2026!
+- [ ] Can login with centre@example.com / <YOUR-DEMO-PASSWORD>
 - [ ] Redirects to Dashboard after login
 - [ ] Dashboard displays (may show zero stats if no data)
 - [ ] Navigation menu works
@@ -67,7 +67,7 @@
 ### Basic Workflow Test (20 min)
 
 #### Test 1: Inventory Creation
-- [ ] Login as: centre@example.com / WinterAid2026!
+- [ ] Login as: centre@example.com / <YOUR-DEMO-PASSWORD>
 - [ ] Navigate to "Add Inventory"
 - [ ] Create: 100 Blankets at (28.6139, 77.2090) "Delhi Collection Centre"
 - [ ] Submit succeeds
@@ -75,7 +75,7 @@
 
 #### Test 2: Request Creation
 - [ ] Logout
-- [ ] Login as: shelter@example.com / WinterAid2026!
+- [ ] Login as: shelter@example.com / <YOUR-DEMO-PASSWORD>
 - [ ] Navigate to "Create Request"
 - [ ] Create Request 1: 70 Blankets, HIGH urgency, (28.5244, 77.1855) "Rohini Shelter"
 - [ ] Create Request 2: 50 Blankets, CRITICAL urgency, (28.7041, 77.1025) "Pitampura Shelter"
@@ -83,7 +83,7 @@
 
 #### Test 3: Matching & Allocation
 - [ ] Logout
-- [ ] Login as: volunteer@example.com / WinterAid2026!
+- [ ] Login as: volunteer@example.com / <YOUR-DEMO-PASSWORD>
 - [ ] Navigate to Inventory
 - [ ] Click "Find Matches" on 100-blanket lot
 - [ ] Verify CRITICAL request (Pitampura) ranks first
@@ -108,7 +108,7 @@
 
 #### Test 6: Handover Code (Shelter)
 - [ ] Logout
-- [ ] Login as: shelter@example.com / WinterAid2026!
+- [ ] Login as: shelter@example.com / <YOUR-DEMO-PASSWORD>
 - [ ] Navigate to Deliveries
 - [ ] Find the 50-blanket delivery
 - [ ] Verify handover code visible (6 digits)
@@ -116,7 +116,7 @@
 
 #### Test 7: Verified Delivery
 - [ ] Logout
-- [ ] Login as: volunteer@example.com / WinterAid2026!
+- [ ] Login as: volunteer@example.com / <YOUR-DEMO-PASSWORD>
 - [ ] View delivery detail
 - [ ] Enter handover code from Test 6
 - [ ] Submit verification
@@ -408,4 +408,4 @@ Before submitting to WeMakeDevs judging:
 - Check CloudWatch Logs: `aws logs tail /aws/lambda/winteraid-backend-Fn-xxxxx --follow`
 - Check browser console (F12)
 - Check Network tab for API responses
-- Review troubleshooting sections in DEPLOY.md and CONFIGURE.md
+- Review troubleshooting sections in DEPLOY_BACKEND.md

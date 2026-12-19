@@ -1,4 +1,5 @@
 import { fetchAuthSession } from 'aws-amplify/auth';
+import { DEMO_MODE, demoToken } from './demo';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
@@ -21,8 +22,9 @@ export async function api<T = unknown>(
   body?: unknown
 ): Promise<T> {
   try {
-    const session = await fetchAuthSession();
-    const token = session.tokens?.idToken?.toString();
+    const token = DEMO_MODE
+      ? demoToken()
+      : (await fetchAuthSession()).tokens?.idToken?.toString();
 
     const headers: HeadersInit = {
       'Content-Type': 'application/json',

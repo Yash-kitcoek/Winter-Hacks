@@ -7,10 +7,10 @@
 ## 🎯 For Hackathon Judges/Users
 
 **Live Demo Credentials:**
-- **Donation Centre:** `centre@example.com` / `WinterAid2026!`
-- **Shelter:** `shelter@example.com` / `WinterAid2026!`
-- **Volunteer:** `volunteer@example.com` / `WinterAid2026!`
-- **Coordinator:** `coordinator@example.com` / `WinterAid2026!`
+- **Donation Centre:** `centre@example.com` / `<YOUR-DEMO-PASSWORD>`
+- **Shelter:** `shelter@example.com` / `<YOUR-DEMO-PASSWORD>`
+- **Volunteer:** `volunteer@example.com` / `<YOUR-DEMO-PASSWORD>`
+- **Coordinator:** `coordinator@example.com` / `<YOUR-DEMO-PASSWORD>`
 
 **Key Features to Test:**
 1. ✅ **Race Condition Prevention** - Try claiming same stock from 2 browsers simultaneously
@@ -30,12 +30,12 @@
 | **DEPLOYMENT_CHECKLIST.md** | Step-by-step deployment guide | Deploying to AWS |
 | **DEMO_SCRIPT.md** | 3-minute demo walkthrough | Before presenting |
 | **ARCHITECTURE.md** | System diagrams, data model | Understanding architecture |
-| **backend/DEPLOY.md** | Quick backend deployment commands | Backend deployment |
-| **frontend/PHASE3_QUICKSTART.md** | Frontend setup (5 min) | Frontend configuration |
+| **docs/DEPLOY_BACKEND.md** | Quick backend deployment commands | Backend deployment |
+| **docs/FRONTEND_SETUP.md** | Frontend setup (5 min) | Frontend configuration |
 
 ### Deployment Steps
 
-**1. Backend (60 min)** → See `backend/DEPLOY.md`
+**1. Backend (60 min)** → See `docs/DEPLOY_BACKEND.md`
 ```powershell
 cd backend
 sam build
@@ -43,7 +43,7 @@ sam deploy --guided
 # Create Cognito users
 ```
 
-**2. Frontend (10 min)** → See `frontend/PHASE3_QUICKSTART.md`
+**2. Frontend (10 min)** → See `docs/FRONTEND_SETUP.md`
 ```powershell
 cd frontend
 # Update .env with backend values
@@ -62,29 +62,7 @@ node seed-demo.mjs
 
 ## 📂 Project Structure
 
-```
-winteraid/
-├── README.md                      ← Project overview
-├── DEPLOYMENT_CHECKLIST.md        ← Deployment guide
-├── DEMO_SCRIPT.md                 ← Demo walkthrough
-├── ARCHITECTURE.md                ← System architecture
-├── backend/
-│   ├── DEPLOY.md                  ← Backend quick deploy
-│   ├── template.yaml              ← AWS SAM template
-│   ├── handler.mjs                ← API Lambda handler
-│   ├── core.mjs                   ← Atomic transactions
-│   ├── allocator.mjs              ← Equity algorithm
-│   ├── coldwave.mjs               ← Weather integration
-│   ├── routing.mjs                ← Delivery stages
-│   ├── seed-demo.mjs              ← Demo data script
-│   └── reset-demo.mjs             ← Clean data script
-└── frontend/
-    ├── PHASE3_QUICKSTART.md       ← Frontend setup
-    ├── src/
-    │   ├── features/              ← React components
-    │   └── lib/                   ← API & auth
-    └── .env                       ← Config (update this!)
-```
+See the repository structure section in the root `README.md`.
 
 ---
 
@@ -136,8 +114,8 @@ winteraid/
 
 **Check these files:**
 1. `DEPLOYMENT_CHECKLIST.md` - Complete deployment guide
-2. `backend/DEPLOY.md` - Quick backend commands
-3. `frontend/PHASE3_QUICKSTART.md` - Frontend setup
+2. `docs/DEPLOY_BACKEND.md` - Quick backend commands
+3. `docs/FRONTEND_SETUP.md` - Frontend setup
 4. `DEMO_SCRIPT.md` - Presentation guide
 
 **Key innovations to highlight:**

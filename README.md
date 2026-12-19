@@ -7,7 +7,30 @@
 
 WinterAid is designed to help community organisations coordinate blankets, jackets and other winter essentials across donation centres, shelters and volunteers. It brings inventory, shelter requests, winter-risk context, allocation recommendations and delivery records into one application.
 
-> **Project status:** This repository snapshot is a development prototype. The supplied setup notes state that it has not yet been deployed or validated on AWS. A local frontend build also currently needs a dependency-lockfile correction. Do not interpret an AWS template or a feature in the source code as proof that the feature is deployed or operational in a live environment.
+> **Project status:** Development prototype built for **WeMakeDevs Winter Hacks 2026** (with AWS Builder Center). Backend unit tests (23) pass, the frontend production build succeeds, and the full app runs locally on DynamoDB Local (see *Local development*). Live AWS deployment links are listed below once verified.
+
+## Submission links
+
+| Item | Link |
+|---|---|
+| Live app (AWS Amplify Hosting) | _TODO: https://main.xxxx.amplifyapp.com_ |
+| API health check | _TODO: https://xxxx.execute-api.ap-south-1.amazonaws.com/health_ |
+| Demo video (< 3 min) | _TODO: YouTube link_ |
+
+## Where AWS fits
+
+| AWS service | What WinterAid uses it for |
+|---|---|
+| AWS SAM (open source) | Entire backend defined as code in `backend/template.yaml`; local server reads its routes |
+| Amazon DynamoDB Local | Local mode runs the real handler and transactions against it |
+| AWS SDK for JavaScript v3 (open source) | All DynamoDB access, conditional writes and transactions |
+| Amazon Cognito | Sign-in and role groups: `DONATION_CENTRE`, `SHELTER`, `VOLUNTEER`, `COORDINATOR` |
+| Amazon API Gateway (HTTP API) | JWT-protected REST API |
+| AWS Lambda (Node.js 24) | All business logic: allocation, claims, ColdWave, routing, simulator |
+| Amazon DynamoDB | 7 tables; conditional writes + transactions stop double-allocation of stock |
+| Amazon EventBridge Scheduler | Refreshes ColdWave forecast risk every 30 minutes |
+| Amazon SNS | Optional email alerts when shelter cold-risk turns severe |
+| AWS Amplify (JS library + Hosting) | Cognito auth in the browser and frontend hosting via `amplify.yml` |
 
 ---
 
@@ -237,27 +260,31 @@ All seven DynamoDB tables use `PAY_PER_REQUEST` billing in the supplied template
 ```text
 Winter Hacks/
 ├── README.md
-├── SETUP.md
+├── amplify.yml                   # AWS Amplify Hosting build spec (builds frontend/)
+├── docs/
+│   ├── ARCHITECTURE.md            # Diagrams and data model
+│   ├── DEMO_SCRIPT.md             # < 3 min video shot list
+│   ├── DEPLOY_BACKEND.md          # SAM deploy commands
+│   ├── DEPLOYMENT_CHECKLIST.md    # End-to-end deploy and test checklist
+│   ├── FRONTEND_SETUP.md          # Frontend env setup
+│   └── QUICK_START.md
 ├── backend/
-│   ├── allocator.mjs              # Traditional and equity-aware allocation
-│   ├── allocator.test.mjs         # Allocation tests
-│   ├── coldwave.mjs               # Open-Meteo integration and risk scoring
-│   ├── coldwave.test.mjs           # ColdWave tests
-│   ├── core.mjs                   # Inventory, requests, claims and deliveries
+│   ├── template.yaml              # AWS SAM infrastructure
 │   ├── handler.mjs                # API Gateway and scheduled-event handler
-│   ├── mock_server.py             # Local Moto DynamoDB server
+│   ├── core.mjs                   # Inventory, requests, claims and deliveries
+│   ├── allocator.mjs              # Traditional and equity-aware allocation
+│   ├── coldwave.mjs               # Open-Meteo integration and risk scoring
 │   ├── routing.mjs                # Map data, dispatch and route suggestions
-│   ├── routing.test.mjs           # Routing tests
 │   ├── simulator.mjs              # What-if simulation engine
-│   ├── simulator.test.mjs         # Simulation tests
-│   ├── verification.test.mjs      # Handover verification tests
-│   ├── test.mjs                   # Moto-backed core workflow test
-│   ├── package.json
-│   └── template.yaml              # AWS SAM infrastructure
+│   ├── local-server.mjs           # Local API server (demo mode, DynamoDB Local)
+│   ├── seed-demo.mjs / reset-demo.mjs  # Demo data scripts
+│   ├── *.test.mjs                 # node:test suites
+│   ├── test.mjs + mock_server.py  # Moto-backed workflow test
+│   └── package.json
 └── frontend/
     ├── src/
     │   ├── components/            # Shared app shell and protected routes
-    │   ├── features/              # Dashboard and product features
+    │   ├── features/              # One folder per product feature
     │   ├── lib/                   # Auth, API client and types
     │   ├── App.tsx
     │   └── main.tsx
@@ -269,6 +296,33 @@ Winter Hacks/
 ---
 
 ## Local development
+
+### Quick start: full app locally, no AWS account (demo mode)
+
+Runs the **same Lambda handler** behind a small local server (`backend/local-server.mjs`) with **Amazon DynamoDB Local** in Docker. API routes are read from `template.yaml`, so local and AWS expose the same API. Cognito is replaced by a role picker; ColdWave still calls the live Open-Meteo API.
+
+Needs Docker Desktop running and Node.js 24.
+
+```powershell
+cd backend
+npm ci
+npm run local:db      # start DynamoDB Local (in-memory) on port 8000
+npm run seed:local    # create tables and synthetic Delhi demo data through the API handler
+npm run local         # API on http://127.0.0.1:3001
+```
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm ci
+Set-Content .env.local "VITE_DEMO_MODE=true`nVITE_API_URL=http://localhost:3001"
+npm run dev           # http://localhost:5173, choose a role to sign in
+```
+
+Reset demo data: run `npm run local:db` then `npm run seed:local` again (the database is in-memory). Use a separate browser window (or incognito) to sign in as a second user, e.g. two volunteers for the concurrent-claim demo.
+
+Demo mode trusts unsigned tokens and binds to 127.0.0.1 only. Never set `VITE_DEMO_MODE` in a hosted build.
 
 ### Prerequisites
 
@@ -326,19 +380,6 @@ npm run dev
 ```
 
 The development server is configured for `http://localhost:5173`.
-
-### Important lockfile follow-up
-
-In the supplied repository snapshot, `frontend/package.json` declares `leaflet` and `react-leaflet`, and `ReliefMapCanvas.tsx` imports them, but `frontend/package-lock.json` does not contain those packages. A production build run against the supplied snapshot failed with missing-module TypeScript errors for both packages and an implicit-`any` error in `ReliefMapCanvas.tsx`.
-
-Run `npm install` in `frontend/` to synchronize the lockfile and install the declared dependencies, resolve the remaining TypeScript error, then verify:
-
-```bash
-npm ci
-npm run build
-```
-
-Commit the regenerated `package-lock.json` only after the clean install and production build succeed.
 
 ---
 
@@ -437,9 +478,7 @@ npm install
 npm run build
 ```
 
-After the lockfile is corrected and committed, use `npm ci` for clean reproducible installs.
-
-Host the generated `frontend/dist/` directory with a static hosting provider configured for a single-page React application. The SAM template does not create frontend hosting. After hosting, update `WebOrigin` to the exact deployed frontend origin and redeploy the backend if necessary.
+Host the frontend with **AWS Amplify Hosting**: in the Amplify console choose *Deploy an app* → GitHub → this repo, branch `main`. Amplify reads the root `amplify.yml` (app root `frontend`). Add the four `VITE_*` variables under *Environment variables*, then add a rewrite rule `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>` → `/index.html` (200) so React Router deep links work. After hosting, update `WebOrigin` to the exact deployed frontend origin and redeploy the backend if necessary.
 
 ### 5. Verify the deployed system
 
@@ -512,13 +551,13 @@ The tests include in-memory/fake database behaviour for many business-logic case
 
 ### Current snapshot verification notes
 
-The uploaded repository snapshot was inspected on **18 December 2026**. The following checks were attempted in that snapshot:
+Latest local checks:
 
 | Check | Result in supplied snapshot | Explanation |
 |---|---|---|
-| Frontend `npm run build` | **Blocked** | TypeScript cannot resolve `leaflet` and `react-leaflet`; the lockfile does not list them. `ReliefMapCanvas.tsx` also reports an implicit-`any` callback parameter in this build attempt; check whether it remains after the map packages and their types are installed. |
-| Backend `npm test` | **Not completed** | Backend dependencies were not installed in the extracted snapshot; Node could not resolve `@aws-sdk/lib-dynamodb`. Run `npm ci` in `backend/` and rerun. |
-| AWS deployment | **Not verified** | The supplied `SETUP.md` says the project has not yet been deployed or tested on AWS. |
+| Frontend `npm run build` | **Pass** (19 Dec 2026) | `tsc && vite build` succeeds; one bundle-size warning. |
+| Backend `npm test` | **Pass** (19 Dec 2026) | 23 tests, 0 failures. |
+| AWS deployment | **Not verified** | Pending AWS account activation. |
 | Live end-to-end workflow | **Not verified** | Requires a configured backend, Cognito users, frontend environment and successful integration testing. |
 
 Update this table when checks are rerun. Only mark a check as passing after preserving the command output or another reproducible verification record.
@@ -541,8 +580,7 @@ This section is a development checklist, not a security certification or a state
 
 ## Known limitations and next steps
 
-1. **Frontend dependency lockfile:** add Leaflet packages to the lockfile, fix the remaining TypeScript error and demonstrate a clean `npm ci && npm run build`.
-2. **AWS verification:** deploy to an isolated staging account and verify Cognito, API Gateway, Lambda, all DynamoDB tables, EventBridge and optional SNS behaviour.
+1. **AWS verification:** deploy to an isolated staging account and verify Cognito, API Gateway, Lambda, all DynamoDB tables, EventBridge and optional SNS behaviour.
 3. **Data access boundaries:** add shelter-, centre- and organisation-level filtering to all list, dashboard, map, risk and audit endpoints.
 4. **Role-aware navigation:** show relevant features by role without relying on the frontend for authorization.
 5. **ColdWave validation:** evaluate scoring thresholds and time-aligned forecast features against a documented historical or synthetic test set. Keep the operational disclaimer visible.

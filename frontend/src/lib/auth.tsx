@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Amplify } from 'aws-amplify';
 import { signIn, signOut, getCurrentUser, fetchAuthSession, SignInInput } from 'aws-amplify/auth';
+import { DEMO_MODE, getDemoUser, setDemoUser, demoToken } from './demo';
 
 // Configure Amplify
 Amplify.configure({
@@ -27,7 +28,7 @@ function extractRoles(rawGroups: unknown): string[] {
     return rawGroups.map(String).filter(Boolean);
   }
   if (typeof rawGroups === 'string') {
-    return rawGroups.replace(/[\[\]"]/g, '').split(/[ ,]+/).filter(Boolean);
+    return rawGroups.replace(/[[\]"]/g, '').split(/[ ,]+/).filter(Boolean);
   }
   return [];
 }
@@ -51,6 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function checkAuth() {
+    if (DEMO_MODE) {
+      const u = getDemoUser();
+      setUser(u ? { username: u.label, userId: u.sub, role: u.role, roles: [u.role] } : null);
+      setLoading(false);
+      return;
+    }
     try {
       const currentUser = await getCurrentUser();
       const session = await fetchAuthSession();
@@ -70,6 +77,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function login(email: string, password: string) {
+    if (DEMO_MODE) {
+      setDemoUser(email); // email holds the demo user id in demo mode
+      await checkAuth();
+      return;
+    }
     const input: SignInInput = {
       username: email,
       password,
@@ -79,11 +91,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    if (DEMO_MODE) {
+      setDemoUser(null);
+      setUser(null);
+      return;
+    }
     await signOut();
     setUser(null);
   }
 
   async function getToken() {
+    if (DEMO_MODE) return demoToken();
     try {
       const session = await fetchAuthSession();
       return session.tokens?.idToken?.toString();
@@ -99,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook shares context with provider
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {

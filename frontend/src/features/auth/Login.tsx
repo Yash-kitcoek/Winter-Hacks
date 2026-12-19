@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
+import { DEMO_MODE, DEMO_USERS } from '../../lib/demo';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -23,6 +24,37 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function demoLogin(sub: string) {
+    await login(sub, '');
+    navigate('/dashboard');
+  }
+
+  if (DEMO_MODE) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4">
+        <div className="max-w-md w-full space-y-6">
+          <div className="text-center">
+            <h2 className="text-3xl font-extrabold text-gray-900">WinterAid</h2>
+            <p className="mt-2 text-sm text-gray-600">Local demo mode: choose who to sign in as</p>
+          </div>
+          <div className="space-y-2">
+            {DEMO_USERS.map((u) => (
+              <button
+                key={u.sub}
+                type="button"
+                onClick={() => demoLogin(u.sub)}
+                className="w-full flex justify-between items-center px-4 py-3 bg-white border border-gray-300 rounded-md hover:border-blue-500 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <span className="font-medium text-gray-900">{u.label}</span>
+                <span className="text-xs text-gray-500">{u.role.replace('_', ' ')}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

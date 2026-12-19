@@ -63,22 +63,22 @@ $POOL = "ap-south-1_xxxxx"
 
 # Donation Centre
 aws cognito-idp admin-create-user --user-pool-id $POOL --username centre@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username centre@example.com --password "WinterAid2026!" --permanent
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username centre@example.com --password "<YOUR-DEMO-PASSWORD>" --permanent
 aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username centre@example.com --group-name DONATION_CENTRE
 
 # Shelter
 aws cognito-idp admin-create-user --user-pool-id $POOL --username shelter@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username shelter@example.com --password "WinterAid2026!" --permanent
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username shelter@example.com --password "<YOUR-DEMO-PASSWORD>" --permanent
 aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username shelter@example.com --group-name SHELTER
 
 # Volunteer
 aws cognito-idp admin-create-user --user-pool-id $POOL --username volunteer@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username volunteer@example.com --password "WinterAid2026!" --permanent
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username volunteer@example.com --password "<YOUR-DEMO-PASSWORD>" --permanent
 aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username volunteer@example.com --group-name VOLUNTEER
 
 # Coordinator
 aws cognito-idp admin-create-user --user-pool-id $POOL --username coordinator@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username coordinator@example.com --password "WinterAid2026!" --permanent
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username coordinator@example.com --password "<YOUR-DEMO-PASSWORD>" --permanent
 aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username coordinator@example.com --group-name COORDINATOR
 ```
 
@@ -103,10 +103,10 @@ UserPoolId: ap-south-1_xxxxx
 ClientId: xxxxxxxxxxxxxxxxxxxxx
 
 Demo Credentials:
-- centre@example.com / WinterAid2026!
-- shelter@example.com / WinterAid2026!
-- volunteer@example.com / WinterAid2026!
-- coordinator@example.com / WinterAid2026!
+- centre@example.com / <YOUR-DEMO-PASSWORD>
+- shelter@example.com / <YOUR-DEMO-PASSWORD>
+- volunteer@example.com / <YOUR-DEMO-PASSWORD>
+- coordinator@example.com / <YOUR-DEMO-PASSWORD>
 ```
 
 ## Cleanup (After Hackathon)

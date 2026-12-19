@@ -47,7 +47,7 @@ npm run dev
 ## Step 3: Test Login (2 min)
 
 1. Open: http://localhost:5173
-2. Login: centre@example.com / WinterAid2026!
+2. Login: centre@example.com / <YOUR-DEMO-PASSWORD>
 3. Should see Dashboard
 
 ## Troubleshooting
@@ -69,7 +69,7 @@ Ask Rohan to create user:
 ```powershell
 $POOL = "ap-south-1_xxxxx"
 aws cognito-idp admin-create-user --user-pool-id $POOL --username centre@example.com --message-action SUPPRESS
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username centre@example.com --password "WinterAid2026!" --permanent
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username centre@example.com --password "<YOUR-DEMO-PASSWORD>" --permanent
 aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username centre@example.com --group-name DONATION_CENTRE
 ```
 
