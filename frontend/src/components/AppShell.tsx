@@ -47,7 +47,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const isActive = (path: string) => pathname === path || pathname.startsWith(path + '/');
-  const initials = (user?.username || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const initials = (user?.username || '?').split(/\s+/).filter((w) => /^[a-z0-9]/i.test(w)).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
   return (
     <div className="flex h-full flex-col bg-slate-900 px-3 py-5">

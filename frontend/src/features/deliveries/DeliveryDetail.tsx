@@ -454,7 +454,7 @@ export default function DeliveryDetail() {
                     <span className="text-slate-500">{new Date(ev.timestamp).toLocaleString()}</span>
                   </div>
                   <div className="text-slate-600">
-                    Status: {ev.status} • Qty: {ev.qty} • Actor: <span className="font-mono">{ev.actorId.slice(0, 12)}</span>
+                    Status: {ev.status} • Qty: {ev.qty} • Actor: <span className="font-mono">{ev.actorId.length > 18 ? `${ev.actorId.slice(0, 12)}…` : ev.actorId}</span>
                     {ev.verificationMethod ? ` • Method: ${ev.verificationMethod}` : ''}
                     {ev.attempt ? ` • Failed Attempt #${ev.attempt}` : ''}
                   </div>
