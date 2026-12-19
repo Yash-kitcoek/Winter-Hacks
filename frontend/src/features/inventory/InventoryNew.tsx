@@ -124,7 +124,7 @@ export default function InventoryNew() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50"
+                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white btn-gradient disabled:opacity-50"
                   >
                     {loading ? 'Creating...' : 'Create Inventory Lot'}
                   </button>

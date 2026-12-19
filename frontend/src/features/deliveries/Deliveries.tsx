@@ -5,11 +5,16 @@ import { Delivery } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
 import { PageHeader, PageLoading, buttonPrimary, card } from '../../components/ui';
 import { Icon } from '../../components/Icon';
+import { useAuth } from '../../lib/auth';
+import { hasRole } from '../../lib/roles';
 
 export default function Deliveries() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const isVolunteer = hasRole(user?.roles, 'VOLUNTEER');
+  const isShelter = hasRole(user?.roles, 'SHELTER');
 
   useEffect(() => {
     loadDeliveries();
@@ -32,8 +37,8 @@ export default function Deliveries() {
     <AppShell>
       <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <PageHeader
-          title="Deliveries"
-          subtitle="Your claimed deliveries. Each one is completed only after the shelter's handover code is verified."
+          title={isVolunteer ? 'My pickups' : isShelter ? 'Incoming deliveries' : 'Deliveries'}
+          subtitle={isVolunteer ? 'Deliveries you claimed. Each one completes only after the shelter’s handover code is verified.' : isShelter ? 'Volunteers on their way to you. Give them the handover code when they arrive.' : 'Every delivery across the network, with stages and handover codes.'}
         />
 
         {error && <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</div>}
@@ -42,7 +47,7 @@ export default function Deliveries() {
           <div className={`${card} px-6 py-16 text-center`}>
             <Icon name="truck" className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-3 text-sm text-slate-500">No deliveries yet.</p>
-            <Link to="/inventory" className={`${buttonPrimary} mt-4`}>Find available stock</Link>
+            {isVolunteer && <Link to="/inventory" className={`${buttonPrimary} mt-4`}>Find available stock</Link>}
           </div>
         ) : (
           <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">

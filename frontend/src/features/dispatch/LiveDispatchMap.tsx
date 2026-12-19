@@ -516,7 +516,7 @@ export default function LiveDispatchMap() {
                 <button
                   type="submit"
                   disabled={planningRoute}
-                  className="w-full px-4 py-2 rounded-md text-sm font-semibold bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50"
+                  className="w-full px-4 py-2 rounded-md text-sm font-semibold btn-gradient disabled:opacity-50"
                 >
                   {planningRoute ? 'Planning...' : 'Plan Multi-Stop Route'}
                 </button>

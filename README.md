@@ -2,6 +2,8 @@
 
 > Coordinate winter donations, shelter needs, volunteer dispatch and verified delivery through one operational workflow.
 
+Built for the **Blanket Run** idea at WeMakeDevs Winter Hacks 2026: help a volunteer group turn donated blankets and jackets into deliveries, keeping stock correct when two volunteers claim the same bundle or needs change mid-route.
+
 **Team:** CIPHER  
 **Project type:** Full-stack serverless application / development prototype
 
@@ -571,7 +573,7 @@ WinterAid is a prototype and should not be used to store sensitive shelter or be
 - The HTTP API uses a Cognito JWT authorizer by default, and the handler contains role checks for several write and delivery operations.
 - The current handler returns all inventory rows from `GET /inventory` and all request rows from `GET /requests` to any authenticated caller. The delivery-audit endpoint is available to coordinators and donation-centre users and currently reads the full delivery set. Add organisation-level and object-level filtering before using real operational data.
 - Review the dashboard, risk, map, dispatch and simulation read endpoints for data minimisation and role-specific access. A protected route is not automatically a properly scoped route.
-- The frontend currently presents the same main navigation items to every signed-in role. Improve the role-specific experience, while keeping all security enforcement in the backend.
+- The frontend shows each role only the pages it can use (`frontend/src/lib/roles.ts`) and redirects other addresses to the dashboard. This is a usability layer; all security enforcement stays in the backend.
 - Keep `CodeSecret` private, use least-privilege IAM, and do not log JWTs, handover codes or sensitive location data.
 - Collect volunteer location only with clear consent and provide a way to stop sharing it.
 - Use synthetic demonstration records unless the project has appropriate consent, access controls, retention rules and operational approval for real records.
@@ -582,7 +584,6 @@ This section is a development checklist, not a security certification or a state
 
 1. **AWS verification:** deploy to an isolated staging account and verify Cognito, API Gateway, Lambda, all DynamoDB tables, EventBridge and optional SNS behaviour.
 3. **Data access boundaries:** add shelter-, centre- and organisation-level filtering to all list, dashboard, map, risk and audit endpoints.
-4. **Role-aware navigation:** show relevant features by role without relying on the frontend for authorization.
 5. **ColdWave validation:** evaluate scoring thresholds and time-aligned forecast features against a documented historical or synthetic test set. Keep the operational disclaimer visible.
 6. **Allocation evaluation:** compare both strategies with the same datasets and constraints; add population-weighted coverage metrics before making claims about fairness for individuals.
 7. **Routing:** integrate a road-network routing service if real road distance and ETA are required; otherwise continue labelling results as straight-line estimates.

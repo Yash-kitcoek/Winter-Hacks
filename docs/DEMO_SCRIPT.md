@@ -25,7 +25,7 @@ Judging criteria to hit: idea & impact · built on AWS · design & usability · 
 
 | Time | Screen | Say (short) |
 |---|---|---|
-| 0:00–0:20 | Title slide or dashboard | "Every winter, donation centres, night shelters and volunteers coordinate blankets over WhatsApp and spreadsheets. Stock gets double-promised, urgent shelters get missed, deliveries can't be proven. WinterAid puts that whole workflow in one app — for relief coordinators, shelters, donation centres and volunteers." |
+| 0:00–0:20 | Landing page (`/`): hero, then scroll to "Two volunteers, one bundle" | "Every winter, donation centres, night shelters and volunteers coordinate blankets over WhatsApp and spreadsheets. Stock gets double-promised, urgent shelters get missed, deliveries can't be proven. WinterAid puts that whole workflow in one app — for relief coordinators, shelters, donation centres and volunteers." |
 | 0:20–0:35 | Architecture diagram (README mermaid) | "It's fully serverless on AWS, defined with AWS SAM: Cognito for role-based sign-in, API Gateway, Lambda, seven DynamoDB tables, EventBridge Scheduler and SNS. Frontend on Amplify Hosting." |
 | 0:35–0:55 | Login as coordinator → Dashboard | Show live Amplify URL in address bar. "Coordinator dashboard: open demand vs available stock across centres." |
 | 0:55–1:20 | ColdWave Radar → shelter detail modal | "ColdWave pulls 72-hour Open-Meteo forecasts. EventBridge refreshes it every 30 minutes through Lambda. Each shelter gets a 0–100 cold-exposure score from temperature, feels-like, wind, rain and cooling trend." Flash EventBridge schedule tab for 2 s. |

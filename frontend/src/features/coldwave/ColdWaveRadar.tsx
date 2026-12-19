@@ -107,7 +107,7 @@ export default function ColdWaveRadar() {
               type="button"
               onClick={() => loadOverview(true)}
               disabled={refreshing}
-              className="px-4 py-2 rounded-md text-sm font-medium bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50"
+              className="px-4 py-2 rounded-md text-sm font-medium btn-gradient disabled:opacity-50"
             >
               {refreshing ? 'Refreshing...' : 'Refresh Forecasts'}
             </button>

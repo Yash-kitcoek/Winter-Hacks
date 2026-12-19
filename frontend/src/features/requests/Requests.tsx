@@ -5,11 +5,15 @@ import { ShelterRequest, Delivery } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
 import { PageHeader, PageLoading, QtyBar, buttonPrimary, card } from '../../components/ui';
 import { Icon } from '../../components/Icon';
+import { useAuth } from '../../lib/auth';
+import { hasRole } from '../../lib/roles';
 
 export default function Requests() {
   const [requests, setRequests] = useState<ShelterRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const isShelter = hasRole(user?.roles, 'SHELTER');
   const [codes, setCodes] = useState<(Delivery & { handoverCode?: string })[]>([]);
 
   useEffect(() => {
@@ -45,6 +49,8 @@ export default function Requests() {
 
   if (loading) return <PageLoading label="Loading requests…" />;
 
+  const shown = isShelter ? requests.filter((r) => r.shelterId === user?.userId) : requests;
+
   const urgencyClass: Record<string, string> = {
     CRITICAL: 'bg-rose-50 text-rose-700 ring-rose-200',
     HIGH: 'bg-orange-50 text-orange-700 ring-orange-200',
@@ -56,22 +62,22 @@ export default function Requests() {
     <AppShell>
       <div className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <PageHeader
-          title="Shelter requests"
-          subtitle="What each shelter still needs, and how much is reserved or already delivered."
-          action={<Link to="/requests/new" className={buttonPrimary}><Icon name="plus" className="h-4 w-4" />New request</Link>}
+          title={isShelter ? 'My requests' : 'Shelter requests'}
+          subtitle={isShelter ? 'What your shelter still needs. Share the handover code with the volunteer when they arrive.' : 'What each shelter still needs, and how much is reserved or already delivered.'}
+          action={isShelter && <Link to="/requests/new" className={buttonPrimary}><Icon name="plus" className="h-4 w-4" />New request</Link>}
         />
 
         {error && <div role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-rose-200">{error}</div>}
 
-        {requests.length === 0 ? (
+        {shown.length === 0 ? (
           <div className={`${card} px-6 py-16 text-center`}>
             <Icon name="clipboard" className="mx-auto h-10 w-10 text-slate-300" />
             <p className="mt-3 text-sm text-slate-500">No requests yet.</p>
-            <Link to="/requests/new" className={`${buttonPrimary} mt-4`}>Create first request</Link>
+            {isShelter && <Link to="/requests/new" className={`${buttonPrimary} mt-4`}>Create first request</Link>}
           </div>
         ) : (
           <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {[...requests].sort((a, b) => URGENCY_ORDER.indexOf(a.urgency) - URGENCY_ORDER.indexOf(b.urgency)).map((request) => (
+            {[...shown].sort((a, b) => URGENCY_ORDER.indexOf(a.urgency) - URGENCY_ORDER.indexOf(b.urgency)).map((request) => (
               <li key={request.requestId} className={`${card} p-5`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -114,7 +120,7 @@ export default function Requests() {
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
                   <span className="text-xs text-slate-400">{request.requestedQty} requested · {new Date(request.createdAt).toLocaleDateString()}</span>
-                  <button onClick={() => changeNeed(request)} className="text-sm font-semibold text-sky-600 hover:text-sky-800">Change need</button>
+                  {isShelter && <button onClick={() => changeNeed(request)} className="text-sm font-semibold text-sky-600 hover:text-sky-800">Change need</button>}
                 </div>
               </li>
             ))}

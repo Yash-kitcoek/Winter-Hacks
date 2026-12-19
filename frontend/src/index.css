@@ -2,5 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; color: #0f172a; background: #f8fafc; }
+:root { color-scheme: light; color: #0f172a; background: #f6faff; }
 body { margin: 0; min-width: 320px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+h1, h2, h3 { font-family: Sora, system-ui, sans-serif; letter-spacing: -0.02em; }
+html { scroll-behavior: smooth; }
+
+@layer components {
+  /* Soft sky backdrop used by landing, login and app pages */
+  .bg-frost {
+    background:
+      radial-gradient(60rem 40rem at 85% -10%, rgba(56, 189, 248, 0.18), transparent 60%),
+      radial-gradient(50rem 35rem at -10% 30%, rgba(99, 102, 241, 0.10), transparent 60%),
+      #f6faff;
+  }
+  .glass { @apply bg-white/70 backdrop-blur-xl ring-1 ring-white/60 shadow-[0_8px_30px_rgba(15,23,42,0.08)]; }
+  .text-gradient { @apply bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent; }
+  .btn-gradient { @apply bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/25 hover:from-blue-700 hover:to-cyan-600; }
+  /* Glossy sphere decoration */
+  .orb { @apply rounded-full; background: radial-gradient(circle at 30% 30%, #e0f2fe, #38bdf8 45%, #1d4ed8 100%); box-shadow: inset -6px -8px 16px rgba(30, 64, 175, 0.35), 0 12px 30px rgba(56, 189, 248, 0.35); }
+  .orb-violet { background: radial-gradient(circle at 30% 30%, #ede9fe, #a78bfa 45%, #6d28d9 100%); box-shadow: inset -4px -6px 12px rgba(91, 33, 182, 0.35), 0 10px 24px rgba(167, 139, 250, 0.35); }
+}
+
+/* Scroll reveal: elements start hidden only when JS adds .reveal-ready, so content is never lost without JS */
+.reveal-ready [data-reveal] { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s ease; }
+.reveal-ready [data-reveal].is-visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal-ready [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .animate-float, .animate-float-slow { animation: none; }
+}

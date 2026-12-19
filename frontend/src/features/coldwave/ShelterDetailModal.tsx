@@ -225,7 +225,7 @@ export function ShelterDetailModal({ shelter, onClose, onUpdated }: ShelterDetai
                 <button
                   type="submit"
                   disabled={savingLoc}
-                  className="px-4 py-2 rounded-md text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50"
+                  className="px-4 py-2 rounded-md text-xs font-semibold btn-gradient disabled:opacity-50"
                 >
                   {savingLoc ? 'Saving & Refreshing...' : 'Save Coordinates & Assess Risk'}
                 </button>

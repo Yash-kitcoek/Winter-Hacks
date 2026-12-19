@@ -419,7 +419,7 @@ export default function DeliveryDetail() {
             <button
               onClick={() => updateStage(nextStage)}
               disabled={updating || (nextStage === 'DELIVERED' && isLocked)}
-              className="w-full inline-flex justify-center items-center px-4 py-3 border border-transparent text-sm font-semibold rounded-md text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50"
+              className="w-full inline-flex justify-center items-center px-4 py-3 border border-transparent text-sm font-semibold rounded-md text-white btn-gradient disabled:opacity-50"
             >
               {updating
                 ? 'Verifying...'

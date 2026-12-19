@@ -4,10 +4,14 @@ import { api, ApiException } from '../../lib/api';
 import { AllocationPlanResponse, Match } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
 import { AllocationComparisonPanel } from './AllocationComparisonPanel';
+import { useAuth } from '../../lib/auth';
+import { hasRole } from '../../lib/roles';
 
 export default function InventoryMatches() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isVolunteer = hasRole(user?.roles, 'VOLUNTEER');
   const [plan, setPlan] = useState<AllocationPlanResponse | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
@@ -313,7 +317,13 @@ export default function InventoryMatches() {
                   </div>
                 )}
 
-                {selectedRequest && (
+                {selectedRequest && !isVolunteer && (
+                  <p className="rounded-2xl bg-blue-50 p-4 text-sm text-blue-800 ring-1 ring-blue-100">
+                    Volunteers claim deliveries from this lot. Sign in as a volunteer to claim for this shelter.
+                  </p>
+                )}
+
+                {selectedRequest && isVolunteer && (
                   <div className="bg-white shadow-sm ring-1 ring-slate-200 rounded-2xl p-5">
                     <h3 className="text-base font-semibold text-slate-900 mb-3">
                       Execute Atomic Claim
@@ -342,7 +352,7 @@ export default function InventoryMatches() {
                         <button
                           type="submit"
                           disabled={claiming}
-                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50"
+                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white btn-gradient disabled:opacity-50"
                         >
                           {claiming ? 'Claiming...' : 'Claim Delivery (Atomic Transaction)'}
                         </button>

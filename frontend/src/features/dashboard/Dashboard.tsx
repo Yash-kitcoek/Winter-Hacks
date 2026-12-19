@@ -5,6 +5,7 @@ import { AppShell } from '../../components/AppShell';
 import { RiskOverviewResponse } from '../../lib/types';
 import { useAuth } from '../../lib/auth';
 import { Icon, IconName } from '../../components/Icon';
+import { canAccess, labelFor } from '../../lib/roles';
 
 interface Summary {
   role: string;
@@ -62,7 +63,7 @@ export default function Dashboard() {
           </div>
           <Link
             to={primary.to}
-            className="inline-flex items-center gap-2 self-start rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 self-start btn-gradient rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
             <Icon name={primary.icon} className="h-4 w-4" />
             {primary.label}
@@ -101,7 +102,7 @@ export default function Dashboard() {
             <ol className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-5">
               {WORKFLOW.map((step, i) => (
                 <li key={step.title} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-600 text-xs font-semibold text-white">{i + 1}</span>
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full btn-gradient text-xs font-bold">{i + 1}</span>
                   <p className="mt-2 text-sm font-semibold text-slate-800">{step.title}</p>
                   <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{step.text}</p>
                 </li>
@@ -109,31 +110,33 @@ export default function Dashboard() {
             </ol>
           </section>
 
-          <section className="rounded-2xl bg-gradient-to-br from-slate-900 to-sky-900 p-6 text-white shadow-sm">
+          <section className="rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 p-6 text-white shadow-lg shadow-blue-500/20">
             <div className="flex items-center gap-2">
-              <Icon name="snowflake" className="h-5 w-5 text-sky-300" />
+              <Icon name="snowflake" className="h-5 w-5 text-white" />
               <h2 className="text-base font-semibold">ColdWave snapshot</h2>
             </div>
             {r ? (
               <dl className="mt-5 grid grid-cols-2 gap-4">
-                <div><dt className="text-xs text-sky-200/80">Shelters monitored</dt><dd className="mt-1 text-2xl font-bold">{r.sheltersMonitored}</dd></div>
-                <div><dt className="text-xs text-sky-200/80">Deteriorating</dt><dd className="mt-1 text-2xl font-bold">{r.deterioratingShelters}</dd></div>
-                <div><dt className="text-xs text-sky-200/80">People reported</dt><dd className="mt-1 text-2xl font-bold">{r.totalPeopleReported}</dd></div>
-                <div><dt className="text-xs text-sky-200/80">Units still needed</dt><dd className="mt-1 text-2xl font-bold">{r.totalOpenRequirementQty}</dd></div>
+                <div><dt className="text-xs text-blue-100">Shelters monitored</dt><dd className="mt-1 text-2xl font-bold">{r.sheltersMonitored}</dd></div>
+                <div><dt className="text-xs text-blue-100">Deteriorating</dt><dd className="mt-1 text-2xl font-bold">{r.deterioratingShelters}</dd></div>
+                <div><dt className="text-xs text-blue-100">People reported</dt><dd className="mt-1 text-2xl font-bold">{r.totalPeopleReported}</dd></div>
+                <div><dt className="text-xs text-blue-100">Units still needed</dt><dd className="mt-1 text-2xl font-bold">{r.totalOpenRequirementQty}</dd></div>
               </dl>
             ) : (
-              <p className="mt-5 text-sm text-sky-100/80">No forecast cached yet. Open the radar to refresh.</p>
+              <p className="mt-5 text-sm text-blue-50">No forecast cached yet. Open the radar to refresh.</p>
             )}
-            <Link to="/coldwave" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-300 hover:text-sky-200">
-              Open radar <Icon name="arrow" className="h-4 w-4" />
-            </Link>
+            {canAccess('/coldwave', user?.roles) && (
+              <Link to="/coldwave" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-blue-50">
+                Open radar <Icon name="arrow" className="h-4 w-4" />
+              </Link>
+            )}
           </section>
         </div>
 
         <section>
           <h2 className="text-base font-semibold text-slate-900">Quick actions</h2>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {QUICK_ACTIONS.map((a) => (
+            {QUICK_ACTIONS.filter((a) => canAccess(a.to, user?.roles)).map((a) => ({ ...a, label: labelFor(a.to, a.label, user?.roles) })).map((a) => (
               <Link
                 key={a.to}
                 to={a.to}
@@ -159,7 +162,7 @@ const PRIMARY_ACTION: Record<string, { to: string; label: string; icon: IconName
   COORDINATOR: { to: '/coldwave', label: 'Review cold-risk', icon: 'snowflake' },
   DONATION_CENTRE: { to: '/inventory/new', label: 'Add inventory', icon: 'plus' },
   SHELTER: { to: '/requests/new', label: 'New request', icon: 'plus' },
-  VOLUNTEER: { to: '/deliveries', label: 'My deliveries', icon: 'truck' },
+  VOLUNTEER: { to: '/deliveries', label: 'My pickups', icon: 'truck' },
 };
 
 const WORKFLOW = [
