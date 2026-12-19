@@ -1,4 +1,6 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './lib/auth';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Login from './features/auth/Login';
@@ -15,9 +17,20 @@ import ColdWaveRadar from './features/coldwave/ColdWaveRadar';
 import LiveDispatchMap from './features/dispatch/LiveDispatchMap';
 import EmergencySimulator from './features/simulator/EmergencySimulator';
 
+// React Router keeps the old scroll position; start each page at the top.
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <Router>
+      <ScrollToTop />
+      <ErrorBoundary>
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -113,6 +126,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
+      </ErrorBoundary>
     </Router>
   );
 }

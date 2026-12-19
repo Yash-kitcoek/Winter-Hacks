@@ -51,12 +51,16 @@ export default function LiveDispatchMap() {
   const isVolunteer = user?.role === 'VOLUNTEER';
 
   useEffect(() => {
-    loadAll();
+    loadAll(true);
   }, [isVolunteer]);
 
-  async function loadAll() {
-    setLoading(true);
-    setError('');
+  // Full-page spinner only on first load; refreshes after an action run in the background
+  // so the page doesn't collapse and the action's success/error message survives.
+  async function loadAll(initial = false) {
+    if (initial) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [m, d] = await Promise.all([
         api<MapOverviewResponse>('/map/overview'),
@@ -166,10 +170,10 @@ export default function LiveDispatchMap() {
         } else if (err.code === 'FORBIDDEN') {
           setError('Only signed-in Volunteers can claim dispatch tasks.');
         } else {
-          setError(err.code);
+          setError(`Claim failed: ${err.code}`);
         }
       } else {
-        setError('Failed to claim dispatch task.');
+        setError('Failed to claim dispatch task. Is the API running?');
       }
     } finally {
       setClaimingTask('');
@@ -273,7 +277,7 @@ export default function LiveDispatchMap() {
           </div>
           <button
             type="button"
-            onClick={loadAll}
+            onClick={() => loadAll()}
             className="px-4 py-2 rounded-md text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 self-start"
           >
             Refresh Map &amp; Tasks
@@ -287,8 +291,16 @@ export default function LiveDispatchMap() {
             'Distances shown are straight-line (Haversine) distances, not actual road distances or travel ETAs.'}
         </div>
 
-        {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+        {/* Fixed toast: claim buttons sit far down this page, so a message at the top would be off-screen */}
+        {(error || notice) && (
+          <div
+            role={error ? 'alert' : 'status'}
+            className={`fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-xl ring-1 ${error ? 'bg-rose-50 text-rose-800 ring-rose-200' : 'bg-emerald-50 text-emerald-800 ring-emerald-200'}`}
+          >
+            <span className="flex-1">{error || notice}</span>
+            <button type="button" onClick={() => { setError(''); setNotice(''); }} aria-label="Dismiss" className="font-bold opacity-60 hover:opacity-100">×</button>
+          </div>
+        )}
 
         {/* Weather-Aware Dispatch Advisories */}
         {mapData && mapData.weatherAlerts.length > 0 && (

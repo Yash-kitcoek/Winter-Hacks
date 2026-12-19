@@ -48,8 +48,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  // leave protected pages first, so sign-out lands on the public landing page, not /login
-  const signOut = () => { navigate('/'); logout(); };
+  // navigate first so ProtectedRoute's redirect can't race the sign-out
+  const signOut = () => { navigate('/login', { replace: true }); logout(); };
   const roles = user?.roles ?? [];
   const sections = NAV_SECTIONS.map((s) => ({
     ...s,
