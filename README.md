@@ -20,6 +20,19 @@ WinterAid is designed to help community organisations coordinate blankets, jacke
 | Demo video (< 3 min, local mode) | https://youtu.be/nfUHbiFH-hI |
 | Live deployment | None. The app runs locally only; see *AWS deployment* |
 
+## Hackathon rules checklist
+
+| Rule (Winter Hacks 2026) | WinterAid |
+|---|---|
+| Public repository | This repo |
+| Built during the event | All commits are dated 17–20 Dec 2026 (`git log`) |
+| Short write-up: problem, build, where AWS fits | [docs/SUBMISSION.md](docs/SUBMISSION.md) |
+| AI coding tools listed in the write-up | See [AI tools used](#ai-tools-used) |
+| Demo video on YouTube, at most 3 min, public or unlisted | https://youtu.be/nfUHbiFH-hI |
+| Uses AWS, and the video shows it | AWS SAM template, AWS Lambda handler, Amazon DynamoDB Local, AWS SDK v3 (see below) |
+| Third-party code credited with a licence that allows use | See [Credits and licences](#credits-and-licences) |
+| Team of 1–4 | Team CIPHER, 2 members |
+
 ## Where AWS fits
 
 Rows marked **(local)** run today in local mode. The other services are defined in `backend/template.yaml` but have **not been deployed**.
@@ -384,7 +397,7 @@ npm ci
 npm run test:moto
 ```
 
-The mock server listens on `http://127.0.0.1:5055`. The workflow test creates its own three core tables (`Inventory`, `Requests` and `Deliveries`). The backend README notes that the mock server should be restarted before repeating this test. Moto is a local test double; it does not prove real AWS concurrency or deployment behaviour. The code comments also note that parallel transaction behaviour should be checked against a real DynamoDB environment before relying on it operationally.
+The mock server listens on `http://127.0.0.1:5055`. The workflow test creates its own three core tables (`Inventory`, `Requests` and `Deliveries`). Restart the mock server before repeating this test. Moto is a local test double; it does not prove real AWS concurrency or deployment behaviour. The code comments also note that parallel transaction behaviour should be checked against a real DynamoDB environment before relying on it operationally.
 
 ### 3. Frontend dependencies and development server
 
@@ -622,11 +635,26 @@ This section is a development checklist, not a security certification or a state
 
 ---
 
-## Acknowledgements
+## AI tools used
 
-- [AWS Serverless Application Model (SAM)](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/what-is-sam.html)
-- [Amazon Cognito](https://docs.aws.amazon.com/cognito/)
-- [Amazon DynamoDB](https://docs.aws.amazon.com/dynamodb/)
-- [Open-Meteo](https://open-meteo.com/)
-- [Moto](https://docs.getmoto.org/)
+As the hackathon rules require, we disclose the AI coding tools we used: **Claude Code (Anthropic)** helped with the code, tests and documentation. The team reviewed and tested everything committed.
+
+## Credits and licences
+
+WinterAid's own code was written during the event. It uses these third-party projects, data and services:
+
+| Project / data | Used for | Licence |
+|---|---|---|
+| [AWS SAM](https://aws.amazon.com/serverless/sam/) | Infrastructure as code (`template.yaml`) | Apache-2.0 |
+| [AWS SDK for JavaScript v3](https://github.com/aws/aws-sdk-js-v3) | DynamoDB and SNS access | Apache-2.0 |
+| [Amazon DynamoDB Local](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.html) | Local database (Docker image `amazon/dynamodb-local`) | Amazon DynamoDB Local licence |
+| [AWS Amplify JS](https://github.com/aws-amplify/amplify-js) | Cognito sign-in in the browser | Apache-2.0 |
+| [React](https://react.dev/), [React Router](https://reactrouter.com/) | Frontend UI and routing | MIT |
+| [Vite](https://vitejs.dev/), [Tailwind CSS](https://tailwindcss.com/), [TypeScript](https://www.typescriptlang.org/) | Build and styling | MIT / MIT / Apache-2.0 |
+| [Leaflet](https://leafletjs.com/) | Dispatch map | BSD-2-Clause |
+| [React Leaflet](https://react-leaflet.js.org/) | React bindings for Leaflet | Hippocratic-2.1 |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Map tiles (attribution shown on the map) | ODbL, © OpenStreetMap contributors |
+| [Open-Meteo](https://open-meteo.com/) | Weather forecasts for ColdWave | Data under CC BY 4.0 |
+| [Sora](https://fonts.google.com/specimen/Sora), [Manrope](https://fonts.google.com/specimen/Manrope) (Google Fonts) | Typography | SIL Open Font License 1.1 |
+| [Moto](https://docs.getmoto.org/) | Optional mock-DynamoDB test | Apache-2.0 |
 

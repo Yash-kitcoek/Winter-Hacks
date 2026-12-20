@@ -82,6 +82,10 @@ All demo data is synthetic. We have **no field deployment and no measured real-w
 5. ColdWave weights and the allocation weights are heuristics that have not been validated. The Gini figure is not population-weighted.
 6. List endpoints scan whole tables. That is fine for a demo but needs indexes at scale.
 
+## AI tools used
+
+As the rules require, we disclose that we used **Claude Code (Anthropic)** as an AI coding assistant for code, tests and documentation. The team reviewed and tested everything committed. Third-party libraries and data are credited, with their licences, in the README (*Credits and licences*).
+
 ## Team
 
 Team CIPHER: Rohan Yelapure (backend and AWS infrastructure), Yash Gaikwad (frontend and integration).
