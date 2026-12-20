@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, FormEvent } from 'react';
+import { useCallback, useEffect, useState, useRef, FormEvent } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api, ApiException } from '../../lib/api';
 import { AllocationPlanResponse, Match } from '../../lib/types';
@@ -43,16 +43,16 @@ export default function InventoryMatches() {
     loadMatches();
   }
 
-  useEffect(() => {
-    loadMatches();
-  }, [id]);
+  // Ref so refreshing the plan doesn't re-run the effect every time a shelter is selected
+  const selectedRef = useRef(selectedRequest);
+  selectedRef.current = selectedRequest;
 
-  async function loadMatches() {
+  const loadMatches = useCallback(async () => {
     try {
       const allocation = await api<AllocationPlanResponse>(`/inventory/${id}/allocation`);
       setPlan(allocation);
       setMatches(allocation.matches);
-      if (allocation.matches.length > 0 && !selectedRequest) {
+      if (allocation.matches.length > 0 && !selectedRef.current) {
         const first = allocation.matches[0];
         setSelectedRequest(first.requestId);
         if (first.recommendedQty && first.recommendedQty > 0) {
@@ -69,7 +69,11 @@ export default function InventoryMatches() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [id]);
+
+  useEffect(() => {
+    loadMatches();
+  }, [loadMatches]);
 
   function selectMatch(match: Match) {
     setSelectedRequest(match.requestId);

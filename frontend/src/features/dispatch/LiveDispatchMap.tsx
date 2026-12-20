@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiException } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -50,13 +50,9 @@ export default function LiveDispatchMap() {
 
   const isVolunteer = user?.role === 'VOLUNTEER';
 
-  useEffect(() => {
-    loadAll(true);
-  }, [isVolunteer]);
-
   // Full-page spinner only on first load; refreshes after an action run in the background
   // so the page doesn't collapse and the action's success/error message survives.
-  async function loadAll(initial = false) {
+  const loadAll = useCallback(async (initial = false) => {
     if (initial) {
       setLoading(true);
       setError('');
@@ -89,7 +85,11 @@ export default function LiveDispatchMap() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [isVolunteer]);
+
+  useEffect(() => {
+    loadAll(true);
+  }, [loadAll]);
 
   async function handleSaveVolunteer(e: FormEvent) {
     e.preventDefault();

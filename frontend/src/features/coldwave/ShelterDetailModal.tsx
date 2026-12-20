@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ShelterRiskAssessment } from '../../lib/types';
-import { LocationFields, LocationFormValues, parseOptionalLocation } from '../../components/LocationFields';
+import { LocationFields } from '../../components/LocationFields';
+import { LocationFormValues, parseOptionalLocation } from '../../lib/location';
 import { ForecastTrendChart } from './ForecastTrendChart';
 import { formatTimestamp, getFreshnessBadgeClass, getRiskBadgeClass } from './riskStyles';
 

@@ -9,23 +9,26 @@ Built for the **Blanket Run** idea at WeMakeDevs Winter Hacks 2026: help a volun
 
 WinterAid is designed to help community organisations coordinate blankets, jackets and other winter essentials across donation centres, shelters and volunteers. It brings inventory, shelter requests, winter-risk context, allocation recommendations and delivery records into one application.
 
-> **Project status:** Development prototype built for **WeMakeDevs Winter Hacks 2026** (with AWS Builder Center). Backend unit tests (23) pass, the frontend production build succeeds, and the full app runs locally on DynamoDB Local (see *Local development*). Live AWS deployment links are listed below once verified.
+> **Project status:** Development prototype built for **WeMakeDevs Winter Hacks 2026** (with AWS Builder Center). Backend tests (34) pass, the frontend production build succeeds, and the full app runs **locally** on DynamoDB Local (see *Local development*). The AWS stack is defined in SAM but has **not been deployed or verified** (the team's AWS account could not be activated before the deadline).
 
 ## Submission links
 
 | Item | Link |
 |---|---|
-| Live app (AWS Amplify Hosting) | _TODO: https://main.xxxx.amplifyapp.com_ |
-| API health check | _TODO: https://xxxx.execute-api.ap-south-1.amazonaws.com/health_ |
-| Demo video (< 3 min) | _TODO: YouTube link_ |
+| Source code | https://github.com/Yash-kitcoek/Winter-Hacks |
+| Submission write-up | [docs/SUBMISSION.md](docs/SUBMISSION.md) |
+| Demo video (< 3 min, local mode) | https://youtu.be/nfUHbiFH-hI |
+| Live deployment | None. The app runs locally only; see *AWS deployment* |
 
 ## Where AWS fits
 
+Rows marked **(local)** run today in local mode. The other services are defined in `backend/template.yaml` but have **not been deployed**.
+
 | AWS service | What WinterAid uses it for |
 |---|---|
-| AWS SAM (open source) | Entire backend defined as code in `backend/template.yaml`; local server reads its routes |
-| Amazon DynamoDB Local | Local mode runs the real handler and transactions against it |
-| AWS SDK for JavaScript v3 (open source) | All DynamoDB access, conditional writes and transactions |
+| AWS SAM (open source) **(local)** | Entire backend defined as code in `backend/template.yaml`; local server reads its routes |
+| Amazon DynamoDB Local **(local)** | Local mode runs the real handler and transactions against it |
+| AWS SDK for JavaScript v3 (open source) **(local)** | All DynamoDB access, conditional writes and transactions |
 | Amazon Cognito | Sign-in and role groups: `DONATION_CENTRE`, `SHELTER`, `VOLUNTEER`, `COORDINATOR` |
 | Amazon API Gateway (HTTP API) | JWT-protected REST API |
 | AWS Lambda (Node.js 24) | All business logic: allocation, claims, ColdWave, routing, simulator |
@@ -50,7 +53,7 @@ WinterAid is designed to help community organisations coordinate blankets, jacke
 - [API overview](#api-overview)
 - [Testing and verification](#testing-and-verification)
 - [Security and privacy notes](#security-and-privacy-notes)
-- [Known limitations and next steps](#known-limitations-and-next-steps)
+- [Known limitations and future improvements](#known-limitations-and-future-improvements)
 - [Team](#team)
 
 ## The problem
@@ -166,7 +169,7 @@ A what-if run evaluates a scenario without applying its simulated stock or deman
 
 ### 8. Operational dashboard and audit views
 
-The frontend includes operations, inventory, requests, matching, deliveries, ColdWave, dispatch and simulator screens. The backend exposes summary, integrity and delivery-audit endpoints. The availability of a screen or endpoint does not by itself establish that all role and organisation-level access rules are production-ready; see [Security and privacy notes](#security-and-privacy-notes).
+The frontend includes operations, inventory, requests, matching, deliveries, ColdWave, dispatch and simulator screens. The backend exposes summary, integrity and delivery-audit endpoints. Each endpoint enforces role and ownership rules in the backend; see [Security and privacy notes](#security-and-privacy-notes).
 
 ---
 
@@ -264,7 +267,8 @@ Winter Hacks/
 ├── README.md
 ├── amplify.yml                   # AWS Amplify Hosting build spec (builds frontend/)
 ├── docs/
-│   ├── ARCHITECTURE.md            # Diagrams and data model
+│   ├── ARCHITECTURE.md            # Components, data model, access rules
+│   ├── SUBMISSION.md              # Hackathon write-up
 │   ├── DEMO_SCRIPT.md             # < 3 min video shot list
 │   ├── DEPLOY_BACKEND.md          # SAM deploy commands
 │   ├── DEPLOYMENT_CHECKLIST.md    # End-to-end deploy and test checklist
@@ -280,7 +284,8 @@ Winter Hacks/
 │   ├── simulator.mjs              # What-if simulation engine
 │   ├── local-server.mjs           # Local API server (demo mode, DynamoDB Local)
 │   ├── seed-demo.mjs / reset-demo.mjs  # Demo data scripts
-│   ├── *.test.mjs                 # node:test suites
+│   ├── *.test.mjs                 # node:test suites (incl. authorization.test.mjs)
+│   ├── test-helpers.mjs           # In-memory DB and JWT event helpers for tests
 │   ├── test.mjs + mock_server.py  # Moto-backed workflow test
 │   └── package.json
 └── frontend/
@@ -326,6 +331,19 @@ Reset demo data: run `npm run local:db` then `npm run seed:local` again (the dat
 
 Demo mode trusts unsigned tokens and binds to 127.0.0.1 only. Never set `VITE_DEMO_MODE` in a hosted build.
 
+### Available scripts
+
+| Where | Script | What it does |
+|---|---|---|
+| `backend/` | `npm test` | All `node:test` suites (in-memory DB, no Docker needed) |
+| `backend/` | `npm run local:db` / `local:db:stop` | Start (fresh, in-memory) / stop DynamoDB Local in Docker on port 8000 |
+| `backend/` | `npm run seed:local` | Create tables and synthetic demo data through the handler |
+| `backend/` | `npm run local` | Local API on `http://127.0.0.1:3001` |
+| `backend/` | `npm run test:moto` | Optional workflow test against a Moto mock server |
+| `frontend/` | `npm run dev` | Vite dev server on `http://localhost:5173` |
+| `frontend/` | `npm run lint` | ESLint, fails on any warning |
+| `frontend/` | `npm run build` | Type-check and production build to `dist/` |
+
 ### Prerequisites
 
 - Node.js 24 recommended to match the Lambda runtime; Vite frontend tooling supports Node.js 18 or later.
@@ -341,7 +359,7 @@ npm ci
 npm test
 ```
 
-The `npm test` script runs the dedicated suites for ColdWave, allocation, routing, simulation and delivery verification using Node's built-in test runner.
+The `npm test` script runs the ColdWave, allocation, routing, simulation, delivery verification, local-server and authorization suites using Node's built-in test runner (34 tests).
 
 ### 2. Moto-backed core workflow test (optional)
 
@@ -372,7 +390,7 @@ The mock server listens on `http://127.0.0.1:5055`. The workflow test creates it
 
 ```bash
 cd frontend
-npm install
+npm ci
 ```
 
 Then configure the environment file as described below and start Vite:
@@ -476,7 +494,7 @@ Set the frontend `.env` values using `UserPoolId`, `ClientId`, `ApiUrl` and the 
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run build
 ```
 
@@ -548,6 +566,8 @@ The configured suites cover:
 - Dispatch map data, nearest-neighbour routing and volunteer location preferences
 - Simulation validation, presets and isolated what-if scenarios
 - Delivery verification, expiry, attempt limits and concurrent completion cases
+- Local server routing and demo-token handling
+- Authorization: 401/403/404 responses, per-centre and per-shelter scoping, ownership of writes
 
 The tests include in-memory/fake database behaviour for many business-logic cases. The Moto-backed test is separate. Neither local tests nor Moto establish the correctness of a production deployment; test critical DynamoDB transaction and IAM behaviour in an isolated AWS staging environment.
 
@@ -557,9 +577,10 @@ Latest local checks:
 
 | Check | Result in supplied snapshot | Explanation |
 |---|---|---|
-| Frontend `npm run build` | **Pass** (19 Dec 2026) | `tsc && vite build` succeeds; one bundle-size warning. |
-| Backend `npm test` | **Pass** (19 Dec 2026) | 23 tests, 0 failures. |
-| AWS deployment | **Not verified** | Pending AWS account activation. |
+| Frontend `npm run lint` | **Pass** (20 Dec 2026) | 0 errors, 0 warnings, no `eslint-disable` comments. |
+| Frontend `npm run build` | **Pass** (20 Dec 2026) | `tsc && vite build` succeeds; one bundle-size warning. |
+| Backend `npm test` | **Pass** (20 Dec 2026) | 34 tests, 0 failures. |
+| AWS deployment | **Not verified** | AWS account could not be activated. |
 | Live end-to-end workflow | **Not verified** | Requires a configured backend, Cognito users, frontend environment and successful integration testing. |
 
 Update this table when checks are rerun. Only mark a check as passing after preserving the command output or another reproducible verification record.
@@ -570,9 +591,11 @@ Update this table when checks are rerun. Only mark a check as passing after pres
 
 WinterAid is a prototype and should not be used to store sensitive shelter or beneficiary information until the following issues have been reviewed and addressed.
 
-- The HTTP API uses a Cognito JWT authorizer by default, and the handler contains role checks for several write and delivery operations.
-- The current handler returns all inventory rows from `GET /inventory` and all request rows from `GET /requests` to any authenticated caller. The delivery-audit endpoint is available to coordinators and donation-centre users and currently reads the full delivery set. Add organisation-level and object-level filtering before using real operational data.
-- Review the dashboard, risk, map, dispatch and simulation read endpoints for data minimisation and role-specific access. A protected route is not automatically a properly scoped route.
+- The HTTP API uses a Cognito JWT authorizer. The handler also rejects any call without a user id (401) and checks the role on every route except `/health` (403, deny by default).
+- Records are scoped by owner. A donation centre sees and audits only its own lots, a shelter sees only its own requests, and a volunteer can change only deliveries assigned to them. Another organisation's lot returns 404, so its existence is not revealed. Simulations are coordinator-only, and the map/dispatch view (which shows volunteer locations) is not available to shelters. The full matrix is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-authorization-model-enforced-in-handlermjs); `backend/authorization.test.mjs` tests it.
+- An "organisation" is one Cognito user. Multi-user organisations are not modelled.
+- **Local demo mode has no real identity check:** the role picker sends an unsigned token that the local server accepts. It binds to 127.0.0.1 and is only for demonstration.
+- Dashboard and ColdWave risk data are aggregates and visible to all four roles.
 - The frontend shows each role only the pages it can use (`frontend/src/lib/roles.ts`) and redirects other addresses to the dashboard. This is a usability layer; all security enforcement stays in the backend.
 - Keep `CodeSecret` private, use least-privilege IAM, and do not log JWTs, handover codes or sensitive location data.
 - Collect volunteer location only with clear consent and provide a way to stop sharing it.
@@ -580,15 +603,15 @@ WinterAid is a prototype and should not be used to store sensitive shelter or be
 
 This section is a development checklist, not a security certification or a statement that the application has passed a formal penetration test.
 
-## Known limitations and next steps
+## Known limitations and future improvements
 
 1. **AWS verification:** deploy to an isolated staging account and verify Cognito, API Gateway, Lambda, all DynamoDB tables, EventBridge and optional SNS behaviour.
-3. **Data access boundaries:** add shelter-, centre- and organisation-level filtering to all list, dashboard, map, risk and audit endpoints.
-5. **ColdWave validation:** evaluate scoring thresholds and time-aligned forecast features against a documented historical or synthetic test set. Keep the operational disclaimer visible.
-6. **Allocation evaluation:** compare both strategies with the same datasets and constraints; add population-weighted coverage metrics before making claims about fairness for individuals.
-7. **Routing:** integrate a road-network routing service if real road distance and ETA are required; otherwise continue labelling results as straight-line estimates.
-8. **Impact reporting:** calculate demo outcomes from application records and clearly label simulated or synthetic results. Do not claim real-world impact without field validation.
-9. **Operational readiness:** add observability, rate limiting, backup/retention practices, incident handling and a documented privacy review before real deployment.
+2. **Organisations:** support several users per organisation (one Cognito user is one organisation today) and replace local demo tokens with Cognito in any shared environment.
+3. **ColdWave validation:** evaluate scoring thresholds and time-aligned forecast features against a documented historical or synthetic test set. Keep the operational disclaimer visible.
+4. **Allocation evaluation:** compare both strategies with the same datasets and constraints; add population-weighted coverage metrics before making claims about fairness for individuals.
+5. **Routing:** integrate a road-network routing service if real road distance and ETA are required; otherwise continue labelling results as straight-line estimates.
+6. **Impact reporting:** calculate demo outcomes from application records and clearly label simulated or synthetic results. Do not claim real-world impact without field validation.
+7. **Operational readiness:** add CloudWatch alarms, log retention, API throttling, DynamoDB backups (none are in the template today), incident handling and a documented privacy review before real deployment.
 
 ## Team
 

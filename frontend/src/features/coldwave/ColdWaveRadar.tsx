@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -24,11 +24,7 @@ export default function ColdWaveRadar() {
 
   const canForceRefresh = user?.role === 'COORDINATOR' || user?.role === 'DONATION_CENTRE';
 
-  useEffect(() => {
-    loadOverview();
-  }, []);
-
-  async function loadOverview(force = false) {
+  const loadOverview = useCallback(async (force = false) => {
     if (force) setRefreshing(true);
     else setLoading(true);
     setError('');
@@ -47,7 +43,11 @@ export default function ColdWaveRadar() {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, [canForceRefresh]);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
 
   const filteredShelters = useMemo(() => {
     if (!data) return [];

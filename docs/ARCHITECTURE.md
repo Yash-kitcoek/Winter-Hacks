@@ -1,561 +1,138 @@
-# WinterAid - System Architecture
+# WinterAid — Architecture
 
-**Team CIPHER**  
-**Winter Hacks 2026 - WeMakeDevs × AWS Builder Center**
+**Team CIPHER · WeMakeDevs Winter Hacks 2026 × AWS Builder Center**
 
----
+Everything here is taken from the source (`backend/template.yaml`, `backend/*.mjs`, `frontend/src`).
 
-## High-Level Architecture
+> **Deployment status:** The AWS stack has **not been deployed or verified**. The project runs end to end only in **local mode**: the same Lambda handler runs behind `backend/local-server.mjs`, against DynamoDB Local in Docker. Nothing below claims that cloud resources are running.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         USER LAYER                               │
-│  Donation Centre    Shelter    Volunteer    Coordinator         │
-└──────────────┬──────────────────────────────────────────────────┘
-               │
-               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      FRONTEND LAYER                              │
-│  AWS Amplify Hosting (React + TypeScript + Tailwind CSS)        │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │ • Authentication UI (Cognito SDK)                           ││
-│  │ • Inventory Management (Add, View, Match)                   ││
-│  │ • Request Tracking (Create, Update, Monitor)                ││
-│  │ • Delivery Coordination (Claim, Stage Updates, Verify)      ││
-│  │ • ColdWave Dashboard (Risk visualization, Forecasts)        ││
-│  │ • Emergency Simulator (Scenario testing, Comparisons)       ││
-│  └─────────────────────────────────────────────────────────────┘│
-└──────────────┬──────────────────────────────────────────────────┘
-               │ HTTPS + JWT Bearer Token
-               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                     AUTHENTICATION                               │
-│  Amazon Cognito User Pool                                        │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │ • User Management (admin-create-user)                       ││
-│  │ • JWT Token Generation (1-hour expiry)                      ││
-│  │ • Group-Based Authorization (4 groups)                      ││
-│  │   - DONATION_CENTRE (create inventory)                      ││
-│  │   - SHELTER (create requests, view handover codes)          ││
-│  │   - VOLUNTEER (claim deliveries, update stages)             ││
-│  │   - COORDINATOR (access all features)                       ││
-│  └─────────────────────────────────────────────────────────────┘│
-└──────────────┬──────────────────────────────────────────────────┘
-               │ JWT Validation
-               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      API GATEWAY                                 │
-│  API Gateway HTTP API                                            │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │ • JWT Authorizer (validates Cognito tokens)                 ││
-│  │ • CORS Configuration (frontend origin whitelisted)          ││
-│  │ • Request Throttling (50 req/s rate, 100 burst)             ││
-│  │ • 32 REST Endpoints:                                         ││
-│  │   - /inventory (GET, POST)                                   ││
-│  │   - /inventory/{id}/matches (GET)                            ││
-│  │   - /requests (GET, POST, PATCH)                             ││
-│  │   - /deliveries/claim (POST)                                 ││
-│  │   - /deliveries/{id}/verify (POST)                           ││
-│  │   - /risk/overview (GET)                                     ││
-│  │   - /simulations/run (POST)                                  ││
-│  │   - ... 25 more endpoints                                    ││
-│  └─────────────────────────────────────────────────────────────┘│
-└──────────────┬──────────────────────────────────────────────────┘
-               │ Lambda Invoke
-               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                     BUSINESS LOGIC LAYER                         │
-│  AWS Lambda (Node.js 24.x, 256MB, 15s timeout)                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │ Core Modules (3,100+ lines):                                ││
-│  │                                                              ││
-│  │ 1. allocator.mjs (561 lines)                                ││
-│  │    • 5-factor equity algorithm implementation              ││
-│  │    • Priority score calculation                             ││
-│  │    • Request ranking logic                                  ││
-│  │                                                              ││
-│  │ 2. coldwave.mjs (849 lines)                                 ││
-│  │    • Open-Meteo API integration                             ││
-│  │    • Risk score calculation (temperature-based)             ││
-│  │    • 7-day forecast retrieval                               ││
-│  │    • Alert threshold detection                              ││
-│  │                                                              ││
-│  │ 3. routing.mjs (523 lines)                                  ││
-│  │    • Delivery stage management (5 stages)                   ││
-│  │    • Handover code generation (6 digits)                    ││
-│  │    • HMAC signature for digital receipts                    ││
-│  │    • Stage transition validation                            ││
-│  │                                                              ││
-│  │ 4. simulator.mjs (523 lines)                                ││
-│  │    • Emergency scenario simulation                          ││
-│  │    • Algorithm comparison (Equity vs Proximity vs Greedy)   ││
-│  │    • Fairness metrics calculation                           ││
-│  │                                                              ││
-│  │ 5. core.mjs (846 lines)                                     ││
-│  │    • DynamoDB atomic transaction handling                   ││
-│  │    • Conditional write logic (race condition prevention)    ││
-│  │    • Idempotency key validation                             ││
-│  │    • Integrity check functions                              ││
-│  │                                                              ││
-│  │ 6. handler.mjs (300 lines)                                  ││
-│  │    • Request routing (32 endpoints)                         ││
-│  │    • Authentication extraction (Cognito claims)             ││
-│  │    • Error handling and responses                           ││
-│  │    • EventBridge warmup handling                            ││
-│  └─────────────────────────────────────────────────────────────┘│
-└──────────────┬──────────────────────────────────────────────────┘
-               │ DynamoDB SDK v3
-               ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                       DATA LAYER                                 │
-│  Amazon DynamoDB (7 Tables, PAY_PER_REQUEST billing)             │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │ 1. Inventory                                                ││
-│  │    PK: inventoryId                                          ││
-│  │    Attributes: donorName, itemType, totalQty, availableQty,││
-│  │                reservedQty, deliveredQty, lat, lon          ││
-│  │                                                              ││
-│  │ 2. Requests                                                 ││
-│  │    PK: requestId                                            ││
-│  │    Attributes: shelterName, itemType, requestedQty, openQty,││
-│  │                urgency, lat, lon, waitingSince              ││
-│  │                                                              ││
-│  │ 3. Deliveries                                               ││
-│  │    PK: deliveryId                                           ││
-│  │    Attributes: inventoryId, requestId, volunteerId, qty,   ││
-│  │                stage, claimKey (idempotency), handoverCode  ││
-│  │                                                              ││
-│  │ 4. RiskSnapshots                                            ││
-│  │    PK: shelterId                                            ││
-│  │    Attributes: riskScore, minTemp, maxTemp, forecast[],    ││
-│  │                refreshedAt                                  ││
-│  │                                                              ││
-│  │ 5. Volunteers                                               ││
-│  │    PK: volunteerId                                          ││
-│  │    Attributes: name, currentLat, currentLon, availability  ││
-│  │                                                              ││
-│  │ 6. Simulations                                              ││
-│  │    PK: simulationId                                         ││
-│  │    Attributes: scenarioName, results{}, fairnessScore      ││
-│  │                                                              ││
-│  │ 7. DeliveryAudit                                            ││
-│  │    PK: auditId                                              ││
-│  │    Attributes: deliveryId, action, timestamp, userId       ││
-│  └─────────────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────────────┘
+## 1. Components
+
+```mermaid
+flowchart TB
+    FE[React 18 + TypeScript + Vite\nTailwind, Leaflet] -->|Cognito JWT| API[API Gateway HTTP API\nJWT authorizer]
+    FE -. local mode: demo token .-> LS[local-server.mjs\n127.0.0.1:3001]
+    API --> FN[Lambda, Node.js 24.x\nhandler.mjs]
+    LS --> FN
+    FN --> DDB[(DynamoDB: 7 tables)]
+    LS -. local .-> DDBL[(DynamoDB Local, Docker)]
+    EB[EventBridge Scheduler\nrate 30 minutes] --> FN
+    FN --> OM[Open-Meteo Forecast API]
+    FN -. only if AlertEmail set .-> SNS[SNS topic + email]
 ```
 
----
-
-## Key Workflows
-
-### 1. Inventory → Request Matching
-
-```
-Donation Centre         Shelter              Volunteer
-      │                   │                      │
-      ├─ POST /inventory  │                      │
-      │  (100 Blankets)   │                      │
-      │                   │                      │
-      │                   ├─ POST /requests      │
-      │                   │  (70 HIGH urgency)   │
-      │                   │                      │
-      │                   │                      ├─ GET /inventory/{id}/matches
-      │                   │                      │  (Equity Algorithm calculates)
-      │                   │                      │
-      │                   │                      ├─ POST /deliveries/claim
-      │                   │                      │  (Atomic Transaction)
-      │                   │                      │
-      │                   │  ◄─ GET /deliveries/{id}/code
-      │                   │     (6-digit handover code)
-      │                   │                      │
-      │                   │                      ├─ POST /deliveries/{id}/verify
-      │                   │                      │  (Enter handover code)
-      │                   │                      │
-      │                   │  ◄─ GET /deliveries/{id}/receipt
-      │                   │     (HMAC-signed digital receipt)
-```
-
----
-
-### 2. Race Condition Prevention Flow
-
-```
-Volunteer A                  DynamoDB                  Volunteer B
-     │                           │                           │
-     ├─ POST /deliveries/claim   │   POST /deliveries/claim ─┤
-     │  claimKey: "A"            │   claimKey: "B"           │
-     │  qty: 50                  │   qty: 50                 │
-     │  (timestamp: T)           │   (timestamp: T+5ms)      │
-     │                           │                           │
-     │                      ┌────▼────┐                      │
-     │                      │ Lambda  │                      │
-     │                      │ receives│                      │
-     │                      │ 2 reqs  │                      │
-     │                      └────┬────┘                      │
-     │                           │                           │
-     │                  ┌────────▼────────┐                  │
-     │                  │ Check Inventory │                  │
-     │                  │  availableQty   │                  │
-     │                  │      = 50       │                  │
-     │                  └────────┬────────┘                  │
-     │                           │                           │
-     │              ┌────────────▼────────────┐              │
-     │              │ DynamoDB TransactWrite  │              │
-     │              │ with ConditionExpression│              │
-     │              │ "availableQty >= :qty"  │              │
-     │              └───┬──────────────────┬──┘              │
-     │                  │                  │                 │
-     │        ┌─────────▼──────┐  ┌────────▼────────┐       │
-     │        │ Transaction #1  │  │ Transaction #2  │       │
-     │        │ Condition: TRUE │  │ Condition: FALSE│       │
-     │        │ (50 >= 50) ✓    │  │ (0 >= 50) ✗     │       │
-     │        └─────────┬──────┘  └────────┬────────┘       │
-     │                  │                  │                 │
-     │  ◄─ 201 Created ─┘                  └─ 409 Conflict ─►│
-     │  deliveryId: DEL-123                 error: Insufficient│
-     │  Inventory.availableQty = 0          maxClaimableNow: 0│
-```
-
-**Key Mechanism:**
-1. Both Lambda invocations read `availableQty = 50`
-2. Both attempt `TransactWrite` with `ConditionExpression: "availableQty >= :qty"`
-3. DynamoDB processes transactions **serially** (ACID guarantee)
-4. First transaction succeeds → `availableQty = 50 - 50 = 0`
-5. Second transaction fails → Condition now `0 >= 50` is FALSE
-6. Lambda catches `ConditionalCheckFailedException` → returns 409
-
----
-
-## Security Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     SECURITY LAYERS                              │
-├─────────────────────────────────────────────────────────────────┤
-│ 1. Transport Security                                            │
-│    • HTTPS Only (TLS 1.2+, Amplify enforces)                    │
-│    • No HTTP fallback                                            │
-│                                                                  │
-│ 2. Authentication                                                │
-│    • Cognito JWT tokens (RS256 algorithm)                       │
-│    • 1-hour token expiry                                         │
-│    • Refresh tokens for session persistence                     │
-│                                                                  │
-│ 3. Authorization                                                 │
-│    • Group-based access control (Cognito groups)                │
-│    • JWT claims validation (cognito:groups)                     │
-│    • Endpoint-level permissions:                                │
-│      - POST /inventory → DONATION_CENTRE only                   │
-│      - POST /requests → SHELTER only                            │
-│      - POST /deliveries/claim → VOLUNTEER only                  │
-│      - GET /deliveries/{id}/code → SHELTER only                 │
-│                                                                  │
-│ 4. API Protection                                                │
-│    • Rate limiting: 50 req/s per client                         │
-│    • Burst limit: 100 concurrent requests                       │
-│    • CORS whitelist (only frontend origin)                      │
-│                                                                  │
-│ 5. Data Protection                                               │
-│    • DynamoDB encryption at rest (AWS-managed KMS keys)         │
-│    • Encryption in transit (TLS between all services)           │
-│    • No PII in logs (bodyHash redacted)                         │
-│                                                                  │
-│ 6. Integrity Verification                                        │
-│    • HMAC-SHA256 signatures on delivery receipts                │
-│    • Handover codes (6-digit, 5-minute expiry, 3 attempts max)  │
-│    • Idempotency keys (claimKey prevents duplicate deliveries)  │
-│                                                                  │
-│ 7. Audit Trail                                                   │
-│    • DeliveryAudit table logs all state changes                 │
-│    • CloudWatch Logs capture all Lambda invocations             │
-│    • 7-day log retention                                         │
-│                                                                  │
-│ 8. Concurrency Safety                                            │
-│    • Atomic DynamoDB transactions (TransactWrite)               │
-│    • Conditional writes prevent race conditions                 │
-│    • Optimistic locking on inventory updates                    │
-└─────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Data Model
-
-### Inventory Table
-
-```javascript
-{
-  inventoryId: "INV-20261219-ABC123",    // PK
-  donorName: "Delhi Central Library",
-  itemType: "Blankets",
-  totalQty: 100,
-  availableQty: 50,                      // Atomic decrement on claim
-  reservedQty: 30,                       // Sum of CLAIMED/PICKED_UP/IN_TRANSIT
-  deliveredQty: 20,                      // Sum of DELIVERED
-  lat: 28.6139,
-  lon: 77.2090,
-  location: "Connaught Place, Delhi",
-  createdAt: 1734624000000,
-  createdBy: "centre@example.com"
-}
-```
-
-**Integrity Invariant:**  
-`totalQty = availableQty + reservedQty + deliveredQty`
-
----
-
-### Requests Table
-
-```javascript
-{
-  requestId: "REQ-20261219-XYZ789",     // PK
-  shelterName: "Old Delhi Night Shelter",
-  itemType: "Blankets",
-  requestedQty: 100,
-  openQty: 70,                          // Decrements on claim
-  fulfilledQty: 30,                     // Sum of DELIVERED deliveries
-  urgency: "CRITICAL",                  // CRITICAL | HIGH | MEDIUM | LOW
-  lat: 28.6507,
-  lon: 77.2334,
-  location: "Chandni Chowk",
-  waitingSince: 1734620400000,          // For priority calculation
-  createdAt: 1734620400000,
-  createdBy: "shelter@example.com"
-}
-```
-
-**Integrity Invariant:**  
-`requestedQty = openQty + fulfilledQty`
-
----
-
-### Deliveries Table
-
-```javascript
-{
-  deliveryId: "DEL-20261219-456DEF",    // PK
-  inventoryId: "INV-20261219-ABC123",   // FK
-  requestId: "REQ-20261219-XYZ789",     // FK
-  volunteerId: "volunteer@example.com",
-  qty: 50,
-  stage: "IN_TRANSIT",                  // CLAIMED | PICKED_UP | IN_TRANSIT | DELIVERED | CANCELLED
-  claimKey: "demo-claim-rohan",         // Idempotency key
-  handoverCode: "487392",               // 6-digit, 5-min expiry
-  handoverCodeExpiresAt: 1734624300000,
-  handoverCodeAttempts: 0,
-  bodyHash: "sha256-abc...",            // For HMAC receipt
-  claimedAt: 1734624000000,
-  pickedUpAt: 1734624120000,
-  inTransitAt: 1734624240000,
-  deliveredAt: null,                    // Set on verification
-  createdBy: "volunteer@example.com"
-}
-```
-
-**Stage Transition Rules:**
-- CLAIMED → PICKED_UP → IN_TRANSIT → DELIVERED
-- Cannot skip stages (enforced in routing.mjs)
-- DELIVERED requires handover code verification
-
----
-
-## Monitoring & Observability
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    CLOUDWATCH LAYER                              │
-├─────────────────────────────────────────────────────────────────┤
-│ Logs:                                                            │
-│  • /aws/lambda/winteraid-backend-Fn                             │
-│    - All Lambda invocations (request/response)                  │
-│    - Error stack traces                                          │
-│    - 7-day retention                                             │
-│  • API Gateway Access Logs (optional)                           │
-│                                                                  │
-│ Metrics:                                                         │
-│  • API Gateway:                                                  │
-│    - Count (requests per minute)                                │
-│    - 4XXError, 5XXError                                         │
-│    - IntegrationLatency                                          │
-│    - ThrottleCount                                               │
-│  • Lambda:                                                       │
-│    - Invocations, Errors, Duration                              │
-│    - ConcurrentExecutions                                        │
-│    - Throttles                                                   │
-│  • DynamoDB:                                                     │
-│    - ConsumedReadCapacityUnits                                   │
-│    - ConsumedWriteCapacityUnits                                  │
-│    - UserErrors (ConditionalCheckFailedException)               │
-│    - SystemErrors                                                │
-│    - SuccessfulRequestLatency                                    │
-│                                                                  │
-│ Alarms:                                                          │
-│  • WinterAid-HighErrorRate                                       │
-│    - Trigger: Lambda Errors >10 in 5 minutes                    │
-│  • WinterAid-APIThrottling                                       │
-│    - Trigger: API ThrottleCount >1 in 1 minute                  │
-│  • WinterAid-DynamoDBLatency                                     │
-│    - Trigger: SuccessfulRequestLatency >100ms avg (2 periods)   │
-│                                                                  │
-│ Dashboard (WinterAid-Operations):                                │
-│  • Widget 1: API request rate (last 1 hour)                     │
-│  • Widget 2: Lambda errors (last 1 hour)                        │
-│  • Widget 3: DynamoDB throttles (last 1 hour)                   │
-│  • Widget 4: Recent Lambda logs (last 20 lines)                 │
-└─────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Performance Benchmarks
-
-| Operation | P50 | P95 | P99 | Notes |
-|-----------|-----|-----|-----|-------|
-| GET /inventory | 80ms | 120ms | 180ms | Scan operation |
-| POST /inventory | 95ms | 150ms | 220ms | Single PutItem |
-| GET /inventory/{id}/matches | 150ms | 250ms | 400ms | Equity algorithm (100 requests) |
-| POST /deliveries/claim | 180ms | 280ms | 450ms | TransactWrite (3 tables) |
-| POST /deliveries/{id}/verify | 120ms | 200ms | 300ms | HMAC computation |
-| GET /risk/overview | 140ms | 220ms | 350ms | Open-Meteo API call |
-
-**Load Test Results (Phase 4):**
-- 100 concurrent claims on same inventory → 1 success, 99 conflicts
-- Zero data inconsistencies across 50 test runs
-- Average conflict detection: <300ms
-
----
-
-## Cost Estimation
-
-### Free Tier (Hackathon Demo)
-
-| Service | Free Tier Limit | Expected Usage | Cost |
-|---------|----------------|----------------|------|
-| DynamoDB | 25 GB storage, 25 write/read units | <1 GB, <5 units | $0.00 |
-| Lambda | 1M requests, 400K GB-seconds | <10K requests | $0.00 |
-| API Gateway | 1M requests | <10K requests | $0.00 |
-| Amplify | 1000 build minutes, 15 GB served | 10 builds, <1 GB | $0.00 |
-| Cognito | 50K MAUs | 4 users | $0.00 |
-| CloudWatch | 5 GB logs, 10 metrics | <1 GB, 15 metrics | $0.00 |
-| **Total** | | | **$0.00** |
-
----
-
-### Production Scale (1000 Shelters, 10K Requests/Month)
-
-| Service | Pricing | Expected Usage | Cost |
-|---------|---------|----------------|------|
-| DynamoDB | $1.25/million writes, $0.25/million reads | 50K writes, 200K reads | $5.11 |
-| Lambda | $0.20/million requests, $0.0000166667/GB-sec | 100K requests, 10K GB-sec | $2.17 |
-| API Gateway | $1.00/million requests | 100K requests | $0.10 |
-| Amplify | $0.15/GB served | 5 GB | $0.75 |
-| Cognito | $0.0055/MAU (beyond 50K) | 1000 MAUs | $0.00 |
-| CloudWatch | $0.50/GB logs | 2 GB | $1.00 |
-| EventBridge Scheduler | $1.00/million invocations | 1440/month | $0.00 |
-| **Total** | | | **$9.13/month** |
-
----
-
-## Technical Decisions
-
-### Why DynamoDB?
-
-✅ **Atomic transactions:** `TransactWrite` with conditional expressions prevent race conditions  
-✅ **NoSQL flexibility:** Shelter data schemas evolve (no migrations needed)  
-✅ **Pay-per-request:** Scales to zero (cost-effective for demos)  
-✅ **Low latency:** Single-digit millisecond reads/writes  
-✅ **Managed service:** No infrastructure to maintain  
-
-❌ **Tradeoff:** No complex queries (JOINs) → requires denormalization
-
----
-
-### Why Lambda?
-
-✅ **Zero infrastructure:** No servers to manage  
-✅ **Auto-scaling:** Handles concurrent requests automatically  
-✅ **Fast cold starts:** Node.js 24.x starts in <200ms  
-✅ **Cost-effective:** Pay only for execution time  
-
-❌ **Tradeoff:** 15s timeout limit (equity algorithm must be fast)
-
----
-
-### Why Cognito?
-
-✅ **Built-in JWT:** No custom token generation/validation  
-✅ **User pools:** Group-based authorization out-of-the-box  
-✅ **Pre-built flows:** SRP authentication, token refresh  
-
-❌ **Tradeoff:** Admin-only user creation (no self-signup in demo)
-
----
-
-### Why Amplify Hosting?
-
-✅ **Zero-config HTTPS:** Automatic TLS certificates  
-✅ **Global CDN:** CloudFront distribution included  
-✅ **Git-based CI/CD:** Auto-deploy on push  
-✅ **Free tier:** Covers demo traffic  
-
-❌ **Tradeoff:** Less control than EC2 (no custom backend)
-
----
-
-## Disaster Recovery
-
-### Backup Strategy
-
-| Component | Backup Method | Retention | Recovery Time |
-|-----------|---------------|-----------|---------------|
-| DynamoDB | Point-in-time recovery (PITR) | 35 days | 15 minutes |
-| Lambda | Code stored in S3 (SAM artifact) | Versioned | 5 minutes (redeploy) |
-| Frontend | Git repository (GitHub) | Unlimited | 3 minutes (Amplify rebuild) |
-| Cognito | No automatic backup | Manual export | N/A |
-
-**Recovery Time Objective (RTO):** <30 minutes (full stack)  
-**Recovery Point Objective (RPO):** <1 minute (DynamoDB PITR)
-
----
-
-### Rollback Plan
-
-1. **Frontend:** Amplify Console → Redeploy previous version (3 min)
-2. **Backend:** `sam deploy --parameter-overrides ...` with previous commit (10 min)
-3. **DynamoDB:** Restore from PITR snapshot (15 min)
-
----
-
-## Future Enhancements (Post-Hackathon)
-
-1. **Multi-Region Deployment**
-   - DynamoDB Global Tables (active-active replication)
-   - Route 53 geo-routing
-
-2. **Real-Time Notifications**
-   - SNS → SES for email alerts
-   - SNS → SMS for critical cold waves
-   - WebSocket API for live delivery tracking
-
-3. **Machine Learning**
-   - SageMaker demand forecasting (predict winter needs)
-   - Anomaly detection (fraud prevention)
-
-4. **Mobile App**
-   - React Native for volunteers
-   - Offline mode (AppSync + local storage)
-
-5. **Advanced Analytics**
-   - QuickSight dashboards (NGO insights)
-   - Athena queries on CloudWatch Logs (audit analysis)
-
-6. **Custom Domain**
-   - Route 53 + ACM certificate (winteraid.org)
-
----
-
-**Last Updated:** 2026-12-19  
-**Version:** 1.0  
-**Team CIPHER** | Built with AWS + Claude AI
+### What `backend/template.yaml` defines
+
+| Resource | Settings in the template |
+|---|---|
+| Cognito user pool + app client | Groups `DONATION_CENTRE`, `SHELTER`, `VOLUNTEER`, `COORDINATOR` |
+| API Gateway HTTP API | Cognito JWT authorizer by default; `GET /health` has no authorizer; CORS allows the `WebOrigin` parameter (default `http://localhost:5173`) |
+| Lambda function | `nodejs24.x`, 256 MB, 15 s timeout, one handler for all 38 routes |
+| DynamoDB | 7 tables, `PAY_PER_REQUEST` |
+| EventBridge Scheduler | Calls the Lambda every 30 minutes to refresh ColdWave |
+| SNS | Topic and email subscription, created only when `AlertEmail` is set |
+| Parameters | `CodeSecret` (NoEcho, HMAC key), `WebOrigin`, `AlertEmail` |
+
+**Not defined in the template:** CloudWatch alarms, dashboards, log retention, API throttling limits, DynamoDB point-in-time recovery, and Amplify Hosting. Lambda writes to the CloudWatch log group AWS creates by default, which keeps logs with no expiry. `amplify.yml` is a build spec for a hosting app that you create separately.
+
+### Local mode
+
+| Cloud piece | Local stand-in |
+|---|---|
+| API Gateway | `local-server.mjs` (node:http). It reads the 38 routes from `template.yaml` and passes the same event shape to the real handler |
+| Cognito | A role picker in the frontend (`VITE_DEMO_MODE=true`) that sends an **unsigned** token, `demo.<base64url {sub, groups}>`. The server listens on 127.0.0.1 only. This is **not real identity verification** |
+| DynamoDB | `amazon/dynamodb-local` in Docker, in memory (`npm run local:db`) |
+| EventBridge | Not run. ColdWave refreshes on demand through `POST /risk/refresh` |
+
+## 2. Backend modules
+
+| File | Responsibility |
+|---|---|
+| `handler.mjs` | Routing, authentication (`sub` and `cognito:groups` claims), role and ownership checks, error mapping |
+| `core.mjs` | Inventory, requests, claims, delivery stages, handover codes, receipts, integrity check, audit |
+| `allocator.mjs` | Equity-aware and greedy allocation, comparison metrics, Gini of shelter coverage |
+| `coldwave.mjs` | Open-Meteo fetch, 0–100 cold-exposure score, snapshot cache, optional SNS alert |
+| `routing.mjs` | Map overview, dispatch tasks, straight-line (Haversine) nearest-neighbour routes |
+| `simulator.mjs` | What-if scenarios. Runs on copies of the data and never writes live stock |
+
+## 3. Data model (partition keys and main fields)
+
+| Table | PK | Main fields |
+|---|---|---|
+| Inventory | `inventoryId` | `centreId`, `itemType`, `totalQty`, `availableQty`, `reservedQty`, `deliveredQty` |
+| Requests | `requestId` | `shelterId`, `itemType`, `urgency`, `requestedQty`, `openQty`, `reservedQty`, `fulfilledQty`, `surplusQty`, `ver` |
+| Deliveries | `deliveryId` | `inventoryId`, `requestId`, `volunteerId`, `qty`, `stage`, `ver`, `bodyHash` (idempotency), `verificationStatus`, `attempts`, `handoverExpiresAt` |
+| RiskSnapshots | `shelterId` | Score, factors, forecast freshness |
+| Volunteers | `volunteerId` | Availability, capacity, location-sharing preference |
+| Simulations | `simulationId` | Saved what-if inputs and results |
+| DeliveryAudit | `auditId` | Delivery events (who did what, and when) |
+
+`centreId`, `shelterId` and `volunteerId` are set to the Cognito `sub` of the user who created the record. One user stands for one organisation.
+
+`GET /integrity` checks these invariants: `totalQty = availableQty + reservedQty + deliveredQty`, and that request totals match the deliveries recorded against them.
+
+## 4. Key flows
+
+### Concurrent claims
+
+`POST /deliveries/claim` needs an idempotency key. It writes the delivery, the inventory decrement and the request decrement in **one `TransactWriteItems` call**, with conditions that `availableQty` and `openQty` are each at least the claimed quantity. If a competing claim already took the stock, the transaction is cancelled, and the API returns `409 CHANGED` with `maxClaimableNow`. Repeating a call with the same key returns the original delivery. Reusing a key with a different body returns `409 KEY_REUSED`.
+
+Evidence: in-memory tests (`verification.test.mjs`) and a local probe in which two parallel claims on the same lot gave one 201 and one 409. This has **not** been load-tested against real DynamoDB.
+
+### Delivery stages and handover
+
+The stages go `CLAIMED → PICKED_UP → IN_TRANSIT → DELIVERED`, and a delivery can also become `CANCELLED`. `DELIVERED` is reached only through `POST /deliveries/{id}/verify`:
+
+- The shelter's 6-digit code is derived with HMAC rather than stored, and it is compared in constant time.
+- It expires after **7 days** by default (`CODE_TTL_MS`).
+- It locks after **5** failed attempts.
+
+A successful verification writes an audit entry and an HMAC-signed receipt. In local mode the HMAC key is random for each process unless `CODE_SECRET` is set.
+
+### Changing needs
+
+`PATCH /requests/{id}/need` (owning shelter only) raises or lowers demand:
+
+- If demand falls, unclaimed reservations go back to stock.
+- In-flight surplus is marked; the volunteer can then return it (`/return`) or reroute it (`/reroute`) to another open request.
+
+## 5. Authorization model (enforced in `handler.mjs`)
+
+These rules apply to every route except `/health`:
+
+- A missing or empty `sub` returns **401**.
+- A role the route does not allow returns **403** `FORBIDDEN`.
+- An object the caller may not see returns **404** `NOT_FOUND`, so its existence is not revealed.
+- An object the caller can see but may not change returns **403** `NOT_YOURS`.
+- Path ids are validated, and a malformed id returns **400**.
+- Role is read only from the token, never from the request body.
+
+| Area | Who | Scope |
+|---|---|---|
+| `GET /inventory`, `/inventory/{id}/matches`, `/allocation` | Coordinator, centre, volunteer | Centre: own lots only. Volunteer: lots with stock available. Coordinator: all |
+| `POST /inventory` | Centre | — |
+| `GET /requests` | Coordinator, centre, shelter | Shelter: own requests only |
+| `POST /requests`, `PATCH /requests/{id}/need` | Shelter | Owner only |
+| `PATCH /requests/{id}/location` | Shelter, coordinator | Shelter: owner only |
+| Claim, stage, verify, return, reroute | Volunteer | Assigned volunteer only |
+| `GET /deliveries/{id}`, `/receipt` | Assigned volunteer, receiving shelter, coordinator (receipt also: source centre) | Others get 403 |
+| `GET /deliveries/{id}/code`, `POST …/code/refresh` | Receiving shelter, coordinator | — |
+| `GET /audit/deliveries`, `GET /integrity` | Coordinator, centre | Centre: own lots only |
+| `GET /map/overview`, `/dispatch/tasks` | Coordinator, centre, volunteer | Shelters are excluded because the map shows volunteer locations |
+| `/simulations*` | Coordinator | — |
+| `/dashboard/summary`, `/risk/*` | All four roles | Aggregate or forecast data |
+
+The frontend hides pages a role cannot use (`frontend/src/lib/roles.ts`), but only the backend enforces access. `backend/authorization.test.mjs` covers these rules.
+
+## 6. Tests
+
+`npm test` in `backend/` runs the ColdWave, allocator, routing, simulator, verification, local-server and authorization suites with `node:test` against an in-memory database. `npm run test:moto` is an optional workflow test against a Moto mock DynamoDB server. Neither suite proves how the deployed AWS stack behaves.
+
+## 7. Known gaps
+
+- Cloud deployment, IAM behaviour and EventBridge scheduling are unverified.
+- There are no alarms, throttling settings, log retention or backups.
+- "Organisation" means a single Cognito user; there are no multi-user organisations.
+- Routes are straight-line suggestions, not road navigation.
+- ColdWave is an operational indicator, not an official weather warning.
+- List endpoints use full-table `Scan`, which is fine for a demo but needs indexes at scale.

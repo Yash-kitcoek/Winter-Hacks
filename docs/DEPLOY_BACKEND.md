@@ -1,5 +1,7 @@
 # WinterAid Backend - Quick Deploy Commands
 
+> **Unverified cloud instructions.** WinterAid has not been deployed to AWS; these steps have not been run end to end. For the working local setup see the README section *Quick start: full app locally*.
+
 **For Rohan - Phase 2 Deployment**
 
 ## Prerequisites

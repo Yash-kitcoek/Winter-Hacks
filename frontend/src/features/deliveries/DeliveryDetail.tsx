@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, ApiException } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -55,7 +55,7 @@ export default function DeliveryDetail() {
 
   useEffect(() => {
     if (delivery?.surplusQty) api<ShelterRequest[]>(`/deliveries/${id}/options`).then(setOptions).catch(() => setOptions([]));
-  }, [id, delivery?.ver]);
+  }, [id, delivery?.ver, delivery?.surplusQty]);
 
   async function resolve(path: string, body?: unknown) {
     setError('');
@@ -71,11 +71,7 @@ export default function DeliveryDetail() {
     }
   }
 
-  useEffect(() => {
-    loadDelivery();
-  }, [id]);
-
-  async function loadDelivery() {
+  const loadDelivery = useCallback(async () => {
     try {
       const data = await api<Delivery>(`/deliveries/${id}`);
       setDelivery(data);
@@ -84,7 +80,11 @@ export default function DeliveryDetail() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [id]);
+
+  useEffect(() => {
+    loadDelivery();
+  }, [loadDelivery]);
 
   async function updateStage(newStage: string) {
     setError('');

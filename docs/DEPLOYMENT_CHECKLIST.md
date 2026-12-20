@@ -1,5 +1,7 @@
 # WinterAid - Deployment Checklist (Phases 2-5)
 
+> **Unverified cloud instructions.** WinterAid has not been deployed to AWS; these steps have not been run end to end. For the working local setup see the README section *Quick start: full app locally*.
+
 **Team CIPHER - Complete Deployment Progress Tracker**
 
 ---
@@ -147,7 +149,7 @@
 - [ ] Repository pushed to GitHub
 - [ ] Amplify Console: New app → Host web app
 - [ ] Connected GitHub repository
-- [ ] Build settings configured (see PHASE5_SUMMARY.md)
+- [ ] Build settings configured (see README, *AWS deployment*)
 - [ ] Environment variables set:
   - [ ] VITE_API_URL = https://xxxxx.execute-api.ap-south-1.amazonaws.com
   - [ ] VITE_USER_POOL_ID = ap-south-1_xxxxxx
@@ -217,7 +219,7 @@
 - [ ] README.md updated with deployment instructions
 - [ ] ARCHITECTURE.md created with system diagrams
 - [ ] DEMO_SCRIPT.md created for judges
-- [ ] PHASE5_SUMMARY.md quick reference created
+- [ ] README *AWS deployment* section reviewed
 
 #### Additional Docs
 - [ ] All credentials documented privately
@@ -395,7 +397,7 @@ Before submitting to WeMakeDevs judging:
 ---
 
 **Next Steps:**
-- [ ] **Phase 5:** Deploy frontend to Amplify Hosting (see PHASE5_SUMMARY.md)
+- [ ] **Phase 5:** Deploy frontend to Amplify Hosting (see README, *AWS deployment*)
 - [ ] **Phase 5:** Add security hardening (throttling, alarms, monitoring)
 - [ ] **Phase 5:** Seed demo dataset for judges (run backend/seed-demo.mjs)
 - [ ] **Phase 5:** Update README with production URL

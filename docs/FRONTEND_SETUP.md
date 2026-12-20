@@ -1,5 +1,7 @@
 # WinterAid Frontend - Phase 3 Quick Start
 
+> **Unverified cloud instructions.** WinterAid has not been deployed to AWS; these steps have not been run end to end. For the working local setup see the README section *Quick start: full app locally*.
+
 **FOR YASH - 5 MINUTE SETUP**
 
 ## Prerequisites

@@ -44,15 +44,17 @@ export async function api<T = unknown>(
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, options);
-    const data = await response.json();
+    // A proxy or gateway error page may not be JSON; keep the real status instead of reporting a network error.
+    const data = await response.json().catch(() => null);
 
     if (!response.ok) {
       throw new ApiException(
         response.status,
-        data.code || 'UNKNOWN_ERROR',
-        data.extra
+        data?.code || 'UNKNOWN_ERROR',
+        data?.extra
       );
     }
+    if (data === null) throw new ApiException(response.status, 'BAD_RESPONSE');
 
     return data as T;
   } catch (error) {

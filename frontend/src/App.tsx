@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AuthProvider } from './lib/auth';
+import { AuthProvider } from './lib/AuthProvider';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Login from './features/auth/Login';
 import Landing from './features/landing/Landing';

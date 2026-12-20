@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useState, useEffect, ReactNode } from 'react';
 import { Amplify } from 'aws-amplify';
 import { signIn, signOut, getCurrentUser, fetchAuthSession, SignInInput } from 'aws-amplify/auth';
 import { DEMO_MODE, getDemoUser, setDemoUser, demoToken } from './demo';
+import { AuthContext, User } from './auth';
 
 // Configure Amplify
 Amplify.configure({
@@ -16,13 +17,6 @@ Amplify.configure({
   }
 });
 
-interface User {
-  username: string;
-  userId: string;
-  role?: string;
-  roles?: string[];
-}
-
 function extractRoles(rawGroups: unknown): string[] {
   if (Array.isArray(rawGroups)) {
     return rawGroups.map(String).filter(Boolean);
@@ -32,16 +26,6 @@ function extractRoles(rawGroups: unknown): string[] {
   }
   return [];
 }
-
-interface AuthContextType {
-  user: User | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  getToken: () => Promise<string | undefined>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -115,13 +99,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-// eslint-disable-next-line react-refresh/only-export-components -- hook shares context with provider
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 }

@@ -1,60 +1,105 @@
-# WinterAid — Demo Video Script (target 2:45, hard limit < 3:00)
+# WinterAid — Demo Video Script (target 2:30, local mode)
 
-**WeMakeDevs Winter Hacks 2026 × AWS Builder Center · Team CIPHER**
+**WeMakeDevs Winter Hacks 2026 × AWS Builder Center · Team CIPHER · Blanket Run**
 
-Judges see only this video (no live demo). It must show: what WinterAid does, who it is for, and **where AWS fits while it runs**. Features not shown on video are unlikely to be counted.
+Judges score five things: **idea and impact, AWS integration, design and usability, execution, and the video itself**. Each shot below is tagged with the criterion it covers. The video shows the app **running locally**, and the narration says so honestly.
 
-Judging criteria to hit: idea & impact · built on AWS · design & usability · execution · demo video.
-
----
-
-## Before recording
-
-**No AWS account yet?** Record in local demo mode (README, *Quick start: full app locally*). Then: reset data with `npm run local:db` + `npm run seed:local`, use the role picker instead of Cognito users, and in the AWS shot show `backend/template.yaml` plus the DynamoDB Local terminal instead of the console. Say plainly: "running locally on DynamoDB Local; the same SAM template deploys it to Lambda, API Gateway, Cognito and DynamoDB." Skip the Amplify URL step.
-
-1. Deploy backend (`docs/DEPLOY_BACKEND.md`) and frontend (Amplify Hosting, see README). Record on the **live Amplify URL**, not localhost — it proves execution.
-2. Reset and seed demo data (`backend/reset-demo.mjs`, `backend/seed-demo.mjs` with the real table names from the stack outputs).
-3. Create one Cognito user per role (`COORDINATOR`, `DONATION_CENTRE`, `SHELTER`, `VOLUNTEER`). Use passwords that are not committed anywhere.
-4. Open browser tabs: one normal window + one incognito window (two roles at once). Open AWS console tabs: CloudFormation stack resources, DynamoDB `Deliveries` table, Lambda CloudWatch logs, EventBridge schedule.
-5. Recorder: OBS Studio, 1080p, browser zoom 110–125 %, mic tested. Hide bookmarks bar and personal tabs.
-6. Upload to YouTube as **Public** or **Unlisted**. Check length is under 3:00.
+About 340 spoken words, at a calm pace of about 140 words a minute. **Bold lines are what you say.** *Italic lines are what you do.*
 
 ---
 
-## Shot list
+## Setup (do once, before recording)
 
-| Time | Screen | Say (short) |
-|---|---|---|
-| 0:00–0:20 | Landing page (`/`): hero, then scroll to "Two volunteers, one bundle" | "Every winter, donation centres, night shelters and volunteers coordinate blankets over WhatsApp and spreadsheets. Stock gets double-promised, urgent shelters get missed, deliveries can't be proven. WinterAid puts that whole workflow in one app — for relief coordinators, shelters, donation centres and volunteers." |
-| 0:20–0:35 | Architecture diagram (README mermaid) | "It's fully serverless on AWS, defined with AWS SAM: Cognito for role-based sign-in, API Gateway, Lambda, seven DynamoDB tables, EventBridge Scheduler and SNS. Frontend on Amplify Hosting." |
-| 0:35–0:55 | Login as coordinator → Dashboard | Show live Amplify URL in address bar. "Coordinator dashboard: open demand vs available stock across centres." |
-| 0:55–1:20 | ColdWave Radar → shelter detail modal | "ColdWave pulls 72-hour Open-Meteo forecasts. EventBridge refreshes it every 30 minutes through Lambda. Each shelter gets a 0–100 cold-exposure score from temperature, feels-like, wind, rain and cooling trend." Flash EventBridge schedule tab for 2 s. |
-| 1:20–1:50 | Inventory → a lot → Matches → Allocation comparison panel | "Instead of first-come-first-served, WinterAid scores requests on cold risk, waiting time, vulnerability, urgency and unmet gap. Here it's compared with a plain urgency-greedy baseline on the same stock — more shelters reached, lower Gini on coverage." Read the actual numbers on screen. |
-| 1:50–2:10 | Two windows side by side: two users claim the same stock | "Two volunteers claim the last stock at once. DynamoDB transactions with conditional writes let exactly one win; the other gets a conflict. No over-allocation." Then show the `Deliveries` table in the DynamoDB console: one row. |
-| 2:10–2:30 | Delivery detail: PICKED_UP → IN_TRANSIT → shelter shows handover code → volunteer enters it → DELIVERED + digital receipt | "Delivery is only marked delivered when the shelter's HMAC handover code matches — five wrong tries locks it. Completion produces a signed receipt and audit record." |
-| 2:30–2:42 | Emergency Simulator: run a preset, show comparison charts | "Coordinators can run what-if scenarios — a cold snap, a closed centre — without touching live data." |
-| 2:42–2:50 | Back to dashboard / closing slide with repo URL | "WinterAid: fair, verifiable winter relief, built on AWS. Thanks!" |
+1. Start Docker Desktop and wait until it shows "running".
+2. Open terminal 1 in `backend/` and run these three commands:
+   - `npm run local:db`
+   - `npm run seed:local`
+   - `npm run local`
 
-If running long, cut the simulator shot first, then shorten ColdWave.
+   Leave the last one running.
+3. Open terminal 2 in `frontend/` and run `npm run dev`. Leave it running.
+4. Browser: open `http://localhost:5173` and set the zoom to 110 %. Hide the bookmarks bar and close personal tabs.
+5. In your editor, keep `backend/template.yaml` open.
+6. Recorder: OBS at 1080p, with the microphone tested.
+7. **Record each scene as its own clip, then cut them together.** Role switching (Sign out, then Choose a role) happens off camera.
+8. Before the final take, reset the data: in terminal 1 press Ctrl+C, run `npm run local:db` and `npm run seed:local`, then run `npm run local` again.
 
 ---
+
+## Script
+
+### 0:00 – 0:18 · Hook and problem *(idea and impact)*
+*Show the landing page at `/`. Scroll slowly from the hero section to "How it works".*
+
+**"Every winter, donation centres collect blankets and jackets, night shelters need them, and volunteers carry them across the city — usually coordinated over chat groups and spreadsheets. Stock gets promised twice, the most urgent shelter gets missed, and nobody can prove a delivery arrived. This is WinterAid, our take on the Blanket Run idea."**
+
+### 0:18 – 0:38 · Architecture and AWS *(AWS integration, honesty)*
+*Show `template.yaml` in the editor and scroll through the resources. Then show terminal 1 with "WinterAid local API … 38 routes".*
+
+**"The backend is defined with AWS SAM: Cognito with four role groups, an HTTP API with a JWT authorizer, one Node 24 Lambda, seven DynamoDB tables, EventBridge Scheduler and SNS. Our AWS account couldn't be activated in time, so today it runs locally — the exact Lambda handler, on Amazon DynamoDB Local, with the routes read straight from this template. Sign-in is a local role picker instead of Cognito."**
+
+### 0:38 – 1:00 · Four roles, one workflow *(design and usability)*
+*Click "Get started". The role picker appears.*
+*Choose **Old Delhi Night Shelter**. Show **My requests**, then the **New request** form. Show the fields without submitting.*
+*Cut. Choose **Delhi Central Donation Centre** and show **My stock**.*
+
+**"There are four roles: shelters, donation centres, volunteers and coordinators. A shelter posts what it needs — item, quantity, urgency and location. A centre logs donated stock. Each role sees only its own pages, and the backend enforces that too: a centre only ever sees its own lots, and a shelter only its own requests."**
+
+### 1:00 – 1:30 · Fair allocation and race-safe claims *(execution, the technical highlight)*
+*Cut. Choose **Asha (volunteer)**, open **Find stock**, then **Find matches** on the Delhi **Blanket** lot (150).*
+*Point at the "Traditional vs WinterAid Equity" table and the shelter coverage bars.*
+
+**"Instead of first-come-first-served, WinterAid ranks shelters on forecast cold risk, waiting time, vulnerability, urgency and unmet need, and compares that with a plain greedy baseline on the same stock."**
+*Read the real numbers on screen, e.g. "4 shelters reached instead of 2".*
+
+*Scroll down. Select Old Delhi Night Shelter and click **Race test (5 concurrent claims)**.*
+
+**"Now five claims hit the same stock at the same moment. A single DynamoDB transaction with conditional writes lets exactly one win — the others are refused. Stock can never go negative or be promised twice."**
+*Point at the "1 accepted, 4 refused" message.*
+
+### 1:30 – 1:58 · Verified handover *(execution, trust)*
+*Open **My pickups** and the new delivery. Click **Mark as PICKED UP**, then **Mark as IN TRANSIT**.*
+*Cut. Choose **Old Delhi Night Shelter**, open **Incoming deliveries** and the same delivery. Show the 6-digit code.*
+*Cut. Choose **Asha**, open the delivery, type a wrong code (shows "4 attempts remaining"), then type the real code.*
+
+**"The delivery only completes when the shelter's handover code matches. The code is HMAC-based, expires after seven days, and locks after five wrong tries. Once verified, the volunteer gets a signed digital receipt, and every step is in an append-only audit trail."**
+*Point at the receipt card and the audit trail.*
+
+### 1:58 – 2:18 · Winter-specific intelligence *(idea and impact)*
+*Cut. Choose **Relief Coordinator** and open **ColdWave Radar**. Point at the cards and Recommended Actions.*
+*Then briefly show **Map & Dispatch** (the map with centres, shelters and volunteers).*
+
+**"ColdWave pulls live 72-hour Open-Meteo forecasts and scores each shelter's cold exposure from zero to a hundred — it's an operational indicator, not an official warning. On the dispatch map, volunteers get straight-line route suggestions to the shelters that need help most."**
+
+### 2:18 – 2:30 · Close *(impact)*
+*Open the **Emergency Simulator**, run the **Severe Cold Wave** preset, and briefly show the comparison chart. End on the dashboard or the landing page, with the GitHub URL on screen.*
+
+**"Coordinators can even test a cold snap before it hits, without touching live stock. WinterAid: fair, race-safe, verifiable winter relief — built for AWS. The code, tests and write-up are on GitHub. Thank you."**
+
+---
+
+## Timing safety
+
+- **Running long?** Cut the simulator part of the close first, then the map shot in the ColdWave scene.
+- **Running short?** Add 5 seconds showing **Run integrity check** as the centre ("Checked 2 records: 0 mismatches").
+- The maximum allowed is 3:00, and 2:30 leaves room for a title card.
 
 ## Honesty rules (judges notice)
 
-- Read numbers from the screen; don't invent percentages.
-- Routes are straight-line suggestions, not road navigation. ColdWave is an operational indicator, not an official weather warning.
-- Label simulator results as simulated. Use synthetic demo data only.
+- Never say "deployed on AWS", "live on AWS" or "in production". Say: **"defined for AWS with SAM, running locally on DynamoDB Local."**
+- Read numbers off the screen. Don't invent impact figures; all data is synthetic.
+- Routes are straight-line suggestions, not road navigation.
+- Simulator output is simulated. Say so if you show it.
+- Claim only as the **volunteer**. The dispatch page also shows Claim buttons to centres, but the backend refuses them.
 
-## Backup for the race-condition shot
+## Backup for the race shot
 
-If the simultaneous click is hard to capture, record a terminal running:
+If the race-test message doesn't appear, run `npm test` in `backend/` on screen instead. Point at `concurrent delivery completion executes exactly once`, and say it's the automated test.
 
-```powershell
-cd backend; node --test verification.test.mjs
-```
+## Upload checklist
 
-and point at `concurrent delivery completion executes exactly once`. Say clearly it's the automated test, then show the live single-claim conflict message in the UI.
-
-## Write-up (paste into the submission form)
-
-> **WinterAid** is a serverless winter-relief coordination platform for shelters, donation centres, volunteers and coordinators. It ranks shelter requests with an equity-aware allocator that factors forecast cold exposure (Open-Meteo via a scheduled Lambda), waiting time, vulnerability, urgency and unmet demand, and compares it with a greedy baseline. DynamoDB transactions prevent double-allocation when volunteers claim stock concurrently, and deliveries are completed only after HMAC handover-code verification, producing a signed receipt and audit trail. A what-if simulator lets coordinators test cold snaps and centre closures. Built with AWS SAM, Cognito, API Gateway, Lambda (Node.js 24), DynamoDB, EventBridge Scheduler, SNS and Amplify Hosting; frontend in React + TypeScript + Tailwind + Leaflet.
+- [ ] Total length ≤ 3:00 (aim for 2:30)
+- [ ] YouTube visibility set to **Public** or **Unlisted**
+- [ ] Title: "WinterAid — Winter Hacks 2026 (Blanket Run) | Team CIPHER"
+- [ ] Description includes the repo link: https://github.com/Yash-kitcoek/Winter-Hacks
+- [ ] Video link pasted into the submission form, along with the write-up from `docs/SUBMISSION.md`

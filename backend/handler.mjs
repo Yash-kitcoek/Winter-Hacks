@@ -40,10 +40,23 @@ export function createHandler({ db = defaultDb, fetchImpl = globalThis.fetch, pu
     const route = event?.routeKey;   // never log the event: it holds the login token
     if (route === "GET /health") return reply(200, { status: "ok" });
     try {
-      const claims = event.requestContext.authorizer.jwt.claims, user = claims.sub;
+      // API Gateway's JWT authorizer normally guarantees claims; still deny if they are missing.
+      const claims = event?.requestContext?.authorizer?.jwt?.claims;
+      const user = typeof claims?.sub === "string" && claims.sub ? claims.sub : null;
+      if (!user) throw new c.Err(401, "UNAUTHORIZED");
       const groups = String(claims["cognito:groups"] || "").replace(/[\[\]"]/g, "").split(/[ ,]+/).filter(Boolean);
       const need = role => { if (!groups.includes(role)) throw new c.Err(403, "FORBIDDEN"); };
       const needAny = roles => { if (!roles.some(r => groups.includes(r))) throw new c.Err(403, "FORBIDDEN"); };
+      const isCoord = groups.includes("COORDINATOR"), isCentre = groups.includes("DONATION_CENTRE");
+      const isShelter = groups.includes("SHELTER"), isVol = groups.includes("VOLUNTEER");
+      // One Cognito user = one organisation: centreId / shelterId hold the creator's sub.
+      // Records without an owner match nobody but coordinators (default deny).
+      const lotVisible = l => isCoord || isVol || (isCentre && l.centreId === user);
+      const lotForReader = async lotId => {
+        const lot = await c.get(db, c.T.inv, lotId);
+        if (!lot || !lotVisible(lot)) throw new c.Err(404, "NOT_FOUND"); // 404, not 403: don't confirm other orgs' ids exist
+        return lot;
+      };
       let b = {};
       if (event.body) {
         try { b = JSON.parse(event.body); }
@@ -51,6 +64,7 @@ export function createHandler({ db = defaultDb, fetchImpl = globalThis.fetch, pu
       }
       const id = event.pathParameters?.id;
       const shelterId = event.pathParameters?.shelterId;
+      for (const v of [id, shelterId]) if (v !== undefined && !/^[A-Za-z0-9_.:-]{1,128}$/.test(v)) throw new c.Err(400, "BAD_ID");
       const qs = event.queryStringParameters || {};
       const riskOpts = { fetchImpl, forceRefresh: qs.refresh === "true", cachedOnly: qs.cachedOnly === "true" };
       const owns = async requestId => (await c.get(db, c.T.req, requestId))?.shelterId === user;
@@ -94,11 +108,21 @@ export function createHandler({ db = defaultDb, fetchImpl = globalThis.fetch, pu
       };
       switch (route) {
         case "GET /health": return reply(200, { status: "ok" });
-        case "GET /inventory": return reply(200, await c.all(db, c.T.inv));
+        case "GET /inventory": {
+          needAny(["COORDINATOR", "DONATION_CENTRE", "VOLUNTEER"]);
+          // centres: own lots; volunteers: lots with stock to claim; coordinators: all
+          const lots = await c.all(db, c.T.inv);
+          return reply(200, lots.filter(l => isCoord || (isCentre && l.centreId === user) || (isVol && l.availableQty > 0)));
+        }
         case "POST /inventory": need("DONATION_CENTRE"); return reply(201, await c.createLot(db, user, b));
-        case "GET /inventory/{id}/matches": return reply(200, await c.matches(db, id));
-        case "GET /inventory/{id}/allocation": return reply(200, await c.allocationPlan(db, id));
-        case "GET /requests": return reply(200, await c.all(db, c.T.req));
+        case "GET /inventory/{id}/matches": needAny(["COORDINATOR", "DONATION_CENTRE", "VOLUNTEER"]); await lotForReader(id); return reply(200, await c.matches(db, id));
+        case "GET /inventory/{id}/allocation": needAny(["COORDINATOR", "DONATION_CENTRE", "VOLUNTEER"]); await lotForReader(id); return reply(200, await c.allocationPlan(db, id));
+        case "GET /requests": {
+          needAny(["COORDINATOR", "DONATION_CENTRE", "SHELTER"]);
+          // shelters: own requests only; centres read open demand to plan donations; coordinators: all
+          const reqs = await c.all(db, c.T.req);
+          return reply(200, reqs.filter(r => isCoord || isCentre || (isShelter && r.shelterId === user)));
+        }
         case "POST /requests": need("SHELTER"); return reply(201, await c.createRequest(db, user, b));
         case "PATCH /requests/{id}/need": need("SHELTER"); return reply(200, await c.changeNeed(db, user, id, b));
         case "PATCH /requests/{id}/location": needAny(["SHELTER", "COORDINATOR"]); return reply(200, await c.updateRequestLocation(db, user, id, { location: b.location ?? b, latitude: b.latitude, longitude: b.longitude, isCoordinator: groups.includes("COORDINATOR") }));
@@ -170,7 +194,11 @@ export function createHandler({ db = defaultDb, fetchImpl = globalThis.fetch, pu
         case "POST /deliveries/{id}/return": need("VOLUNTEER"); return reply(200, safe(await c.returnSurplus(db, user, id)));
         case "GET /audit/deliveries": {
           needAny(["COORDINATOR", "DONATION_CENTRE"]);
-          const allDel = await c.all(db, c.T.del);
+          let allDel = await c.all(db, c.T.del);
+          if (!isCoord) { // centres see only deliveries drawn from their own lots
+            const own = new Set((await c.all(db, c.T.inv)).filter(l => l.centreId === user).map(l => l.inventoryId));
+            allDel = allDel.filter(d => own.has(d.inventoryId));
+          }
           const entries = allDel.flatMap(d => (Array.isArray(d.auditTrail) ? d.auditTrail : []))
             .sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
           return reply(200, {
@@ -183,30 +211,40 @@ export function createHandler({ db = defaultDb, fetchImpl = globalThis.fetch, pu
             events: entries,
           });
         }
-        case "GET /integrity": needAny(["DONATION_CENTRE", "COORDINATOR"]); return reply(200, await c.reconcile(db));
+        case "GET /integrity": {
+          needAny(["DONATION_CENTRE", "COORDINATOR"]);
+          const result = await c.reconcile(db);
+          if (isCoord) return reply(200, result);
+          const own = (await c.all(db, c.T.inv)).filter(l => l.centreId === user).map(l => l.inventoryId);
+          return reply(200, { checked: own.length, mismatches: result.mismatches.filter(x => own.includes(x)) });
+        }
         case "GET /dashboard/summary": {
+          needAny(["COORDINATOR", "DONATION_CENTRE", "SHELTER", "VOLUNTEER"]);
           const [inv, req, del] = await Promise.all([c.all(db, c.T.inv), c.all(db, c.T.req), c.all(db, c.T.del)]);
           return reply(200, { role: groups[0], stats: { availableLots: inv.filter(l => l.availableQty > 0).length,
             openRequests: req.filter(r => r.openQty > 0).length, activeDeliveries: del.filter(d => !["DELIVERED", "CANCELLED"].includes(d.stage)).length } });
         }
-        case "GET /risk/overview": return reply(200, await cw.getRiskOverview(db, riskOpts));
+        case "GET /risk/overview": needAny(["COORDINATOR", "DONATION_CENTRE", "SHELTER", "VOLUNTEER"]); return reply(200, await cw.getRiskOverview(db, riskOpts));
         case "GET /risk/shelters": {
+          needAny(["COORDINATOR", "DONATION_CENTRE", "SHELTER", "VOLUNTEER"]);
           const data = await cw.getSheltersRisk(db, riskOpts);
           return reply(200, { generatedAt: new Date(data.nowMs).toISOString(), dataSource: "OPEN_METEO", isSimulated: false, disclaimer: cw.COLDWAVE_DISCLAIMER, shelters: data.shelters, recommendations: data.recommendations });
         }
-        case "GET /risk/forecast/{shelterId}": return reply(200, await cw.getShelterForecast(db, shelterId, riskOpts));
+        case "GET /risk/forecast/{shelterId}": needAny(["COORDINATOR", "DONATION_CENTRE", "SHELTER", "VOLUNTEER"]); return reply(200, await cw.getShelterForecast(db, shelterId, riskOpts));
         case "POST /risk/refresh": needAny(["DONATION_CENTRE", "COORDINATOR"]); return reply(200, await cw.refreshAllRisks(db, { fetchImpl, publishAlert }));
-        case "GET /map/overview": return reply(200, await rt.getMapOverview(db));
-        case "GET /dispatch/tasks": return reply(200, await rt.getDispatchTasks(db));
-        case "POST /dispatch/route": needAny(["VOLUNTEER", "COORDINATOR", "DONATION_CENTRE"]); return reply(200, await rt.planMultiStopRoute(db, { volunteerId: groups.includes("VOLUNTEER") ? user : null, inventoryId: b.inventoryId, capacity: b.capacity ?? 50, startLocation: b.startLocation }));
+        // Map shows consenting volunteers' locations: only roles that dispatch see it.
+        case "GET /map/overview": needAny(["COORDINATOR", "DONATION_CENTRE", "VOLUNTEER"]); return reply(200, await rt.getMapOverview(db));
+        case "GET /dispatch/tasks": needAny(["COORDINATOR", "DONATION_CENTRE", "VOLUNTEER"]); return reply(200, await rt.getDispatchTasks(db));
+        case "POST /dispatch/route": needAny(["VOLUNTEER", "COORDINATOR", "DONATION_CENTRE"]); if (b.inventoryId) await lotForReader(b.inventoryId); return reply(200, await rt.planMultiStopRoute(db, { volunteerId: groups.includes("VOLUNTEER") ? user : null, inventoryId: b.inventoryId, capacity: b.capacity ?? 50, startLocation: b.startLocation }));
         case "POST /dispatch/route/claim": need("VOLUNTEER"); return reply(200, await rt.claimRouteStops(db, user, b));
         case "GET /volunteers/me": need("VOLUNTEER"); return reply(200, await c.getVolunteerProfile(db, user));
         case "PATCH /volunteers/me": need("VOLUNTEER"); return reply(200, await c.upsertVolunteerProfile(db, user, b));
-        case "GET /simulations/presets": return reply(200, sim.SIMULATION_PRESETS);
-        case "GET /simulations": return reply(200, await sim.listSimulations(db));
-        case "GET /simulations/{id}": return reply(200, await sim.getSimulation(db, id));
-        case "POST /simulations/run": return reply(200, await sim.runSimulation(db, b));
-        case "POST /simulations": return reply(201, await sim.saveSimulation(db, user, b));
+        // What-if planning reads every shelter and lot: coordinators only.
+        case "GET /simulations/presets": need("COORDINATOR"); return reply(200, sim.SIMULATION_PRESETS);
+        case "GET /simulations": need("COORDINATOR"); return reply(200, await sim.listSimulations(db));
+        case "GET /simulations/{id}": need("COORDINATOR"); return reply(200, await sim.getSimulation(db, id));
+        case "POST /simulations/run": need("COORDINATOR"); return reply(200, await sim.runSimulation(db, b));
+        case "POST /simulations": need("COORDINATOR"); return reply(201, await sim.saveSimulation(db, user, b));
         default: return reply(404, { code: "NOT_FOUND" });
       }
     } catch (e) {

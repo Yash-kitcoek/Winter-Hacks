@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { ItemType, Urgency } from '../../lib/types';
 import { AppShell } from '../../components/AppShell';
-import { LocationFields, LocationFormValues, parseOptionalLocation } from '../../components/LocationFields';
+import { LocationFields } from '../../components/LocationFields';
+import { LocationFormValues, parseOptionalLocation } from '../../lib/location';
 
 export default function RequestsNew() {
   const [itemType, setItemType] = useState<ItemType>('BLANKET');

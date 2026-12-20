@@ -1,5 +1,7 @@
 # WinterAid - Quick Start Guide
 
+> **Unverified cloud instructions.** WinterAid has not been deployed to AWS; these steps have not been run end to end. For the working local setup see the README section *Quick start: full app locally*.
+
 **Team CIPHER** | Winter Hacks 2026
 
 ---
@@ -90,11 +92,8 @@ See the repository structure section in the root `README.md`.
 
 ## 📊 Key Metrics
 
-- **Backend:** 3,100+ lines of production code
-- **Frontend:** 1,400+ lines React/TypeScript
 - **AWS Services:** 8 (Cognito, API Gateway, Lambda, DynamoDB, etc.)
-- **Cost:** $0 on AWS Free Tier (demo), ~$10/month (production)
-- **Deployment Time:** 90 minutes (backend + frontend + testing)
+- **Cost:** not measured. Review current AWS pricing and set a billing alert before deploying.
 
 ---
 

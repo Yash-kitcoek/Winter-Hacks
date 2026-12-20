@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test coldwave.test.mjs allocator.test.mjs routing.test.mjs simulator.test.mjs verification.test.mjs local-server.test.mjs",
+    "test": "node --test coldwave.test.mjs allocator.test.mjs routing.test.mjs simulator.test.mjs verification.test.mjs local-server.test.mjs authorization.test.mjs",
     "test:moto": "node test.mjs",
-    "local:db": "docker rm -f winteraid-dynamodb 2>nul & docker run -d --name winteraid-dynamodb -p 8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory -sharedDb",
+    "local:db": "docker rm -f winteraid-dynamodb && docker run -d --name winteraid-dynamodb -p 8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory -sharedDb",
     "local:db:stop": "docker stop winteraid-dynamodb",
     "local": "node local-server.mjs",
     "seed:local": "node seed-demo.mjs --local"
